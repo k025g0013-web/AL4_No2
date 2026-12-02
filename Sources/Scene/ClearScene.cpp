@@ -1,18 +1,41 @@
 #include "ClearScene.h"
 
+#include "Asset/AssetManager.h"
+
+using namespace KamataEngine;
+
 void ClearScene::Initialize() {
-    InitializeObjects();
+    // カメラ
+    cameraManager_ = std::make_unique<GameCameraManager>();
+    cameraManager_->Initialize();
+
+    cameraManager_->GetNormalCamera().SetPose(
+        { 0.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, 0.0f }
+    );
+
+    // スカイドーム
+    Model *model = AssetManager::GetInstance()->GetModel("skydome");
+
+    skydome_ = std::make_unique<Skydome>();
+    skydome_->Initialize(model);
 }
 
 void ClearScene::Update() {
-    HandleInput();
+    // スペースキーでタイトル
+    if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
+        RequestSceneChange(SceneType::kTitle);
+    }
+
+    // カメラ更新
+    cameraManager_->Update();
+
+    // スカイドーム更新
+    skydome_->Update();
 }
 
-void ClearScene::Draw() {}
-
-// タイトル画面の初期化
-void ClearScene::InitializeObjects() {};
-
-// 入力処理
-void ClearScene::HandleInput() {};
-
+void ClearScene::Draw() {
+    Model::PreDraw();
+    skydome_->Draw(cameraManager_->GetCamera());
+    Model::PostDraw();
+}
