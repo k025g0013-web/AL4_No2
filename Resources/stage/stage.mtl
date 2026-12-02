@@ -1,0 +1,6 @@
+newmtl stage
+Ka 1.0 1.0 1.0
+Kd 0.35 0.45 0.35
+Ks 0.0 0.0 0.0
+d 1.0
+illum 1

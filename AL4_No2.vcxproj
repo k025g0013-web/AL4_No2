@@ -180,7 +180,19 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Sources\Asset\AssetManager.cpp" />
+    <ClCompile Include="Sources\Camera\GameCamera.cpp" />
+    <ClCompile Include="Sources\Camera\GameCameraManager.cpp" />
+    <ClCompile Include="Sources\Camera\GameDebugCamera.cpp" />
     <ClCompile Include="Sources\Math\Easing.cpp" />
+    <ClCompile Include="Sources\Objects\Arena\Arena.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\Boss.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossBullet.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossPart.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\Laser.cpp" />
+    <ClCompile Include="Sources\Objects\Player\LockOn.cpp" />
+    <ClCompile Include="Sources\Objects\Player\Player.cpp" />
+    <ClCompile Include="Sources\Objects\Player\PlayerBullet.cpp" />
+    <ClCompile Include="Sources\Objects\Skydome\Skydome.cpp" />
     <ClCompile Include="Sources\Scene\ClearScene.cpp" />
     <ClCompile Include="Sources\Scene\GameOverScene.cpp" />
     <ClCompile Include="Sources\Scene\GameScene.cpp" />
@@ -188,10 +200,23 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Scene\TitleScene.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Sources\AI\BehaviorTree.h" />
     <ClInclude Include="Sources\Asset\AssetManager.h" />
+    <ClInclude Include="Sources\Camera\GameCamera.h" />
+    <ClInclude Include="Sources\Camera\GameCameraManager.h" />
+    <ClInclude Include="Sources\Camera\GameDebugCamera.h" />
     <ClInclude Include="Sources\Math\Easing.h" />
     <ClInclude Include="Sources\Math\Matrix.h" />
     <ClInclude Include="Sources\Math\Vector.h" />
+    <ClInclude Include="Sources\Objects\Arena\Arena.h" />
+    <ClInclude Include="Sources\Objects\Boss\Boss.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossBullet.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossPart.h" />
+    <ClInclude Include="Sources\Objects\Boss\Laser.h" />
+    <ClInclude Include="Sources\Objects\Player\LockOn.h" />
+    <ClInclude Include="Sources\Objects\Player\Player.h" />
+    <ClInclude Include="Sources\Objects\Player\PlayerBullet.h" />
+    <ClInclude Include="Sources\Objects\Skydome\Skydome.h" />
     <ClInclude Include="Sources\Scene\ClearScene.h" />
     <ClInclude Include="Sources\Scene\GameOverScene.h" />
     <ClInclude Include="Sources\Scene\GameScene.h" />

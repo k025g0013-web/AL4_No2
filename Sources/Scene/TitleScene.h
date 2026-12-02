@@ -4,10 +4,13 @@
 
 #include <memory>
 
+class GameCameraManager;
+class Skydome;
+
 class TitleScene : public IScene {
 public:
-    TitleScene() = default;
-    ~TitleScene() override = default;
+    TitleScene();
+    ~TitleScene() override;
 
     // 初期化
     void Initialize() override;
@@ -26,4 +29,10 @@ private:
     void HandleInput();
 
 private:
+    // カメラ
+    std::unique_ptr<GameCameraManager> cameraManager_;
+
+    // スカイドーム
+    std::unique_ptr<Skydome> skydome_;
+    KamataEngine::Model *modelSkydome_ = nullptr;
 };

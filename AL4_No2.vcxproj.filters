@@ -20,6 +20,45 @@
     <ClCompile Include="Sources\Asset\AssetManager.cpp">
       <Filter>Sources\Asset</Filter>
     </ClCompile>
+    <ClCompile Include="Sources\Math\Easing.cpp">
+      <Filter>Sources\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Camera\GameCamera.cpp">
+      <Filter>Sources\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Camera\GameCameraManager.cpp">
+      <Filter>Sources\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Camera\GameDebugCamera.cpp">
+      <Filter>Sources\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Skydome\Skydome.cpp">
+      <Filter>Sources\Objects\Skydome</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Player\Player.cpp">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Player\PlayerBullet.cpp">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\Boss.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\Laser.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Arena\Arena.cpp">
+      <Filter>Sources\Objects\Arena</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\BossBullet.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\BossPart.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Player\LockOn.cpp">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Sources">
@@ -33,6 +72,27 @@
     </Filter>
     <Filter Include="Sources\Math">
       <UniqueIdentifier>{bf26ec9f-f86f-423e-9a6c-d0d5be7db120}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Camera">
+      <UniqueIdentifier>{0e3bcc47-33e8-4694-be6d-4fcef5f6f442}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects">
+      <UniqueIdentifier>{c11ec4b2-b61c-43f0-a014-ad191a8fc42c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects\Skydome">
+      <UniqueIdentifier>{12f324a0-891b-4c2f-b7b8-4283eba22374}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects\Player">
+      <UniqueIdentifier>{9c5ca197-5da9-4b67-96f0-c8101b151504}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects\Boss">
+      <UniqueIdentifier>{e1e0be88-025a-425a-aad0-29e753bc8db5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects\Arena">
+      <UniqueIdentifier>{10782cea-0ce7-4145-bf55-e74a6b8c6493}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\AI">
+      <UniqueIdentifier>{0cba6707-750d-47ec-853f-f09dc743dfec}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -57,7 +117,53 @@
     <ClInclude Include="Sources\Asset\AssetManager.h">
       <Filter>Sources\Asset</Filter>
     </ClInclude>
-    <ClInclude Include="Vector.h" />
-    <ClInclude Include="Matrix.h" />
+    <ClInclude Include="Sources\Math\Easing.h">
+      <Filter>Sources\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Camera\GameCamera.h">
+      <Filter>Sources\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Camera\GameCameraManager.h">
+      <Filter>Sources\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Camera\GameDebugCamera.h">
+      <Filter>Sources\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Math\Matrix.h">
+      <Filter>Sources\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Math\Vector.h">
+      <Filter>Sources\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Skydome\Skydome.h">
+      <Filter>Sources\Objects\Skydome</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Player\Player.h">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Player\PlayerBullet.h">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\Boss.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\Laser.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Arena\Arena.h">
+      <Filter>Sources\Objects\Arena</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossBullet.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\AI\BehaviorTree.h">
+      <Filter>Sources\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossPart.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Player\LockOn.h">
+      <Filter>Sources\Objects\Player</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

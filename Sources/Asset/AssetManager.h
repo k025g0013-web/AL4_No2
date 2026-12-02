@@ -6,6 +6,12 @@
 #include <string>
 #include <unordered_map>
 
+// 使用例
+// uint32_t textureHandle = AssetManager::GetInstance()->GetTextureHandle("images/title.png");
+// uint32_t audioHandle = AssetManager::GetInstance()->GetAudioHandle("sounds/bgm.mp3");
+// KamataEngine::Model* model = AssetManager::GetInstance()->GetModel("Player");
+// std::string csvData = AssetManager::GetInstance()->LoadCSV("stage.csv");
+
 class AssetManager {
 public:
     AssetManager() = default;
