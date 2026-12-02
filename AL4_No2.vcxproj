@@ -183,6 +183,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Camera\GameCamera.cpp" />
     <ClCompile Include="Sources\Camera\GameCameraManager.cpp" />
     <ClCompile Include="Sources\Camera\GameDebugCamera.cpp" />
+    <ClCompile Include="Sources\Effect\WipeManager.cpp" />
     <ClCompile Include="Sources\Math\Easing.cpp" />
     <ClCompile Include="Sources\Objects\Arena\Arena.cpp" />
     <ClCompile Include="Sources\Objects\Boss\Boss.cpp" />
@@ -205,6 +206,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Camera\GameCamera.h" />
     <ClInclude Include="Sources\Camera\GameCameraManager.h" />
     <ClInclude Include="Sources\Camera\GameDebugCamera.h" />
+    <ClInclude Include="Sources\Effect\WipeManager.h" />
     <ClInclude Include="Sources\Math\Easing.h" />
     <ClInclude Include="Sources\Math\Matrix.h" />
     <ClInclude Include="Sources\Math\Vector.h" />

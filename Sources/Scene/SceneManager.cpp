@@ -5,35 +5,62 @@
 #include "GameOverScene.h"
 #include "ClearScene.h"
 
-// 初期化
 void SceneManager::Initialize(IScene::SceneType initialScene) {
     isQuit_ = false;
+    transitionPhase_ = TransitionState::kNone;
+
+    // Wipe初期化
+    wipeManager_ = std::make_unique<WipeManager>();
+    wipeManager_->Initialize();
+
+    // 最初のシーン
     ChangeScene(initialScene);
 }
 
-// 更新
 void SceneManager::Update() {
-    if (isQuit_ || !scene_) {
+    if (isQuit_) {
         return;
     }
 
-    // 現在のシーンを更新
-    scene_->Update();
+    // 通常時
+    if (transitionPhase_ == TransitionState::kNone) {
+        scene_->Update();
+        CheckSceneChange();
+        return;
+    }
 
-    // シーン遷移要求を確認
-    if (scene_->IsSceneChangeRequested()) {
-        ChangeScene(scene_->GetNextScene());
+    // ワイプ更新
+    wipeManager_->Update();
+
+    // フェード完了時
+    if (wipeManager_->IsFinished()) {
+
+        if (transitionPhase_ == TransitionState::kFadeOut) {
+            // シーン切り替え
+            ChangeScene(nextScene_);
+
+            // フェードイン開始
+            wipeManager_->StartFadeIn();
+            transitionPhase_ = TransitionState::kFadeIn;
+
+        } else if (transitionPhase_ == TransitionState::kFadeIn) {
+            // 通常状態へ戻る
+            transitionPhase_ = TransitionState::kNone;
+        }
     }
 }
 
-// 描画
 void SceneManager::Draw() {
     if (scene_) {
         scene_->Draw();
     }
+
+    // ワイプを最前面に描画
+    if (wipeManager_) {
+        wipeManager_->Draw();
+    }
 }
 
-// シーン生成
 std::unique_ptr<IScene> SceneManager::CreateScene(IScene::SceneType type) {
     switch (type) {
     case IScene::SceneType::kTitle:
@@ -52,11 +79,26 @@ std::unique_ptr<IScene> SceneManager::CreateScene(IScene::SceneType type) {
     return nullptr;
 }
 
-// シーン切り替え
 void SceneManager::ChangeScene(IScene::SceneType type) {
-    scene_ = CreateScene(type);
+    std::unique_ptr<IScene> newScene = CreateScene(type);
 
-    if (scene_) {
-        scene_->Initialize();
+    if (!newScene) {
+        return;
     }
+
+    scene_ = std::move(newScene);
+    scene_->Initialize();
+}
+
+void SceneManager::CheckSceneChange() {
+    if (!scene_->IsSceneChangeRequested()) {
+        return;
+    }
+
+    // 遷移先を保存
+    nextScene_ = scene_->GetNextScene();
+
+    // フェードアウト開始
+    wipeManager_->StartFadeOut();
+    transitionPhase_ = TransitionState::kFadeOut;
 }
