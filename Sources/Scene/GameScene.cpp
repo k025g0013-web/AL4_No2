@@ -79,7 +79,8 @@ void GameScene::InitializeObjects() {
     arena_ = std::make_unique<Arena>();
     // 床のモデル(Resources/stage/stage.obj)。無ければ nullptr になり、縁の目印だけ描画される
     Model *modelStage = assets->GetModel("stage");
-    arena_->Initialize(modelPlayer_, arenaCenter, kArenaRadius, 48, modelStage);
+    Model *modelLantern = assets->GetModel("lantern");
+    arena_->Initialize(modelLantern, arenaCenter, kArenaRadius, 16, modelStage);
 
     player_ = std::make_unique<Player>();
     player_->Initialize(modelPlayer_);
@@ -92,10 +93,25 @@ void GameScene::InitializeObjects() {
     // ロックオン
     lockOn_ = std::make_unique<LockOn>();
 
-    // ボス(プレイヤーの前方=画面の上側から開始。ボス・レーザー・弾すべて仮モデル)
+    // ボス(本体とコアが、ステージ上の決まった位置に固定される。モデルはすべて仮置き)
+      // ボス(本体=回る立方体、輪、分身体=手)
     boss_ = std::make_unique<Boss>();
-    boss_->Initialize(modelPlayer_, modelPlayer_, modelPlayer_, { 0.0f, 0.0f, 18.0f });
-    boss_->SetArena(arena_->GetCenter(), arena_->GetRadius());
+
+    Model *modelBossCube = assets->GetModel("boss_cube");
+    Model *modelBossRingTri = assets->GetModel("boss_ring_tri");
+    Model *modelBossRingQuad = assets->GetModel("boss_ring_quad");
+    Model *modelBossHand = assets->GetModel("boss_hand");
+    Model *modelBossHandMir = assets->GetModel("boss_hand_mirror");
+    Model *modelLaser = assets->GetModel("laser");
+    Model *modelBullet = assets->GetModel("bullet");
+
+    boss_->Initialize(
+        modelBossCube,
+        { modelBossRingTri, modelBossRingQuad, modelBossRingTri },  // 輪(外側 → 内側)
+        { modelBossHandMir, modelBossHand },                        // 分身体(コア1・コア2)
+        modelLaser,
+        modelBullet,
+        arena_->GetCenter(), arena_->GetRadius());
 
     // カメラ(プレイヤーを追従)
     cameraManager_ = std::make_unique<GameCameraManager>();
@@ -112,29 +128,40 @@ void GameScene::UpdateLockOn() {
     // デバッグカメラの操作中は、ロックオンのキーを受け付けない
     const bool canOperate = !cameraManager_->IsDebugCamera();
 
-    // 狙える対象(本体・コア1・コア2のうち、撃破されていないもの)から選ぶ
-    lockOn_->Update(
-        boss_->GetTargets(),
-        player_->GetPosition(),
-        canOperate && input->TriggerKey(DIK_TAB), // 入/切
-        canOperate && input->TriggerKey(DIK_E)    // 次の対象へ
-    );
-
-    // 対象の位置を、カメラとプレイヤーへ伝える(ロックしていなければ解除)
     GameNormalCamera &camera = cameraManager_->GetNormalCamera();
 
+    // 切り替えは、画面の左(Q)・右(E)の隣の対象へ
+    int cycleDirection = 0;
+    if (canOperate) {
+        if (input->TriggerKey(DIK_E)) {
+            cycleDirection += 1;
+        }
+        if (input->TriggerKey(DIK_Q)) {
+            cycleDirection -= 1;
+        }
+    }
+
+    // 狙える対象(ダメージを与えられるコア。コアが全滅したら本体)から選ぶ
+    lockOn_->Update(
+        boss_->GetLockOnTargets(),
+        player_->GetPosition(),
+        camera.GetYaw(),
+        canOperate && input->TriggerKey(DIK_TAB), // 入。連打で次の対象へ。一周すると切
+        cycleDirection
+    );
+
+    // 対象の位置をカメラへ伝える(ロックしていなければ解除)。
+    // プレイヤーの向きには影響しない(向きは常に入力で自由に決められる)
     if (const BossPart *target = lockOn_->GetTarget()) {
         camera.SetLockOnTarget(target->GetPosition());
-        player_->SetLockOnTarget(target->GetPosition());
     } else {
         camera.ClearLockOn();
-        player_->ClearLockOnTarget();
     }
 }
 
 void GameScene::CheckCollisions() {
     // ---- プレイヤーの弾 → ボスの各パーツ(XZ平面の円同士) ----
-    // 本体・コア1・コア2のうち、撃破されていないものが対象。
+    // 本体と各コアのうち、撃破されていないものが対象。
     // コアが残っている間、本体はダメージを受けない(弾は当たって消える)
     if (!boss_->IsDead()) {
         const std::vector<BossPart *> parts = boss_->GetTargets();
@@ -220,4 +247,4 @@ void GameScene::CheckGameResult() {
     if (isClear_) {
         RequestSceneChange(SceneType::kClear);
     }
-}
+}

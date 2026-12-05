@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 using namespace KamataEngine;
 
@@ -16,6 +17,7 @@ void BossPart::Initialize(Model *model, float scale, float radius, int maxHP) {
 	hp_ = maxHP;
 	invulnerable_ = false;
 	hitTimer_ = 0;
+	spinAngle_ = { 0.0f, 0.0f, 0.0f };
 
 	worldTransform_.Initialize();
 }
@@ -23,6 +25,19 @@ void BossPart::Initialize(Model *model, float scale, float radius, int maxHP) {
 void BossPart::SetPose(const Vector3 &position, float yaw) {
 	worldTransform_.translation_ = position;
 	worldTransform_.rotation_.y = yaw;
+}
+
+void BossPart::FaceToward(const Vector3 &target) {
+	const float dx = target.x - worldTransform_.translation_.x;
+	const float dz = target.z - worldTransform_.translation_.z;
+
+	// ほぼ重なっているときは、向きを変えない
+	if (dx * dx + dz * dz < 1e-6f) {
+		return;
+	}
+
+	// (Y軸回転 0 が +Z 向きのモデルを想定)
+	worldTransform_.rotation_.y = std::atan2(dx, dz);
 }
 
 void BossPart::Update() {
@@ -34,10 +49,24 @@ void BossPart::Update() {
 	}
 	worldTransform_.scale_ = { scale, scale, scale };
 
+	// 描画する位置だけ浮かせる(translation_ は変えない)
+	Vector3 drawPosition = worldTransform_.translation_;
+	drawPosition.y += hoverHeight_;
+
+	// 自転ぶんを、向きに足して描画する(rotation_ 自体は変えない)
+	spinAngle_.x += spinSpeed_.x;
+	spinAngle_.y += spinSpeed_.y;
+	spinAngle_.z += spinSpeed_.z;
+	const Vector3 drawRotation = {
+		worldTransform_.rotation_.x + spinAngle_.x,
+		worldTransform_.rotation_.y + spinAngle_.y,
+		worldTransform_.rotation_.z + spinAngle_.z
+	};
+
 	worldTransform_.matWorld_ = MakeAffineMatrix(
 		worldTransform_.scale_,
-		worldTransform_.rotation_,
-		worldTransform_.translation_
+		drawRotation,
+		drawPosition
 	);
 	worldTransform_.TransferMatrix();
 }

@@ -189,6 +189,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Objects\Boss\Boss.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossBullet.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossPart.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossRings.cpp" />
     <ClCompile Include="Sources\Objects\Boss\Laser.cpp" />
     <ClCompile Include="Sources\Objects\Player\LockOn.cpp" />
     <ClCompile Include="Sources\Objects\Player\Player.cpp" />
@@ -214,6 +215,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Objects\Boss\Boss.h" />
     <ClInclude Include="Sources\Objects\Boss\BossBullet.h" />
     <ClInclude Include="Sources\Objects\Boss\BossPart.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossRings.h" />
     <ClInclude Include="Sources\Objects\Boss\Laser.h" />
     <ClInclude Include="Sources\Objects\Player\LockOn.h" />
     <ClInclude Include="Sources\Objects\Player\Player.h" />

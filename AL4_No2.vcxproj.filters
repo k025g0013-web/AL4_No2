@@ -59,6 +59,10 @@
     <ClCompile Include="Sources\Objects\Player\LockOn.cpp">
       <Filter>Sources\Objects\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Sources\Effect\WipeManager.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossRings.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Sources">
@@ -164,6 +168,10 @@
     </ClInclude>
     <ClInclude Include="Sources\Objects\Player\LockOn.h">
       <Filter>Sources\Objects\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Effect\WipeManager.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossRings.h">
+      <Filter>Sources\Objects\Boss</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

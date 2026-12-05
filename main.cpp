@@ -48,8 +48,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
 		dxCommon->PostDraw(); // DirectX:終了
 
-		// 強制終了コマンド(ESC)
-		if (Input::GetInstance()->TriggerKey(DIK_ESCAPE)) {
+		// 強制終了
+		if (sceneManager->IsQuitRequested()) {
 			break;
 		}
 	}

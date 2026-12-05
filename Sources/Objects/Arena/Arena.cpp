@@ -31,7 +31,7 @@ void Arena::Initialize(
 	}
 
 	constexpr float kPi = 3.14159265f;
-	constexpr float kMarkerScale = 0.6f;
+	constexpr float kMarkerScale = 1.5f;
 
 	// 縁に沿って目印を等間隔に並べる(位置は動かないので一度だけ計算する)
 	markers_.clear();
