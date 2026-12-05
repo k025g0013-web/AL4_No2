@@ -32,11 +32,21 @@ public:
         return nextScene_;
     }
 
+    // ゲーム終了要求があるか
+    bool IsQuitRequested() const {
+        return isQuitRequested_;
+    }
+
 protected:
     // シーン遷移を要求
     void RequestSceneChange(SceneType nextScene) {
         nextScene_ = nextScene;
         isSceneChangeRequested_ = true;
+    }
+
+    // ゲーム終了を要求
+    void RequestQuit() {
+        isQuitRequested_ = true;
     }
 
 private:
@@ -45,4 +55,7 @@ private:
 
     // シーン遷移要求フラグ
     bool isSceneChangeRequested_ = false;
+
+    // ゲーム終了フラグ
+    bool isQuitRequested_ = false;
 };

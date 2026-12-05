@@ -25,6 +25,10 @@ void SceneManager::Update() {
     // 通常時
     if (transitionPhase_ == TransitionState::kNone) {
         scene_->Update();
+        if (scene_->IsQuitRequested()) {
+            Quit();
+            return;
+        }
         CheckSceneChange();
         return;
     }

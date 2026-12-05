@@ -62,9 +62,6 @@ void Player::Update() {
 
 	Move();
 
-	// ロックオン中は、移動後の位置から対象の方を向く
-	FaceLockOnTarget();
-
 	// 弾の発射と更新(入力が無効でも、飛んでいる弾は更新し続ける)
 	Fire();
 	UpdateBullets();
@@ -137,24 +134,6 @@ void Player::Fire() {
 	bullets_.push_back(std::move(bullet));
 }
 
-void Player::FaceLockOnTarget() {
-	if (!isLockedOn_) {
-		return;
-	}
-
-	const float dx = lockOnTarget_.x - worldTransform_.translation_.x;
-	const float dz = lockOnTarget_.z - worldTransform_.translation_.z;
-	const float length = std::sqrt(dx * dx + dz * dz);
-
-	// 対象と重なっているときは、向きを変えない
-	if (length < kEpsilon) {
-		return;
-	}
-
-	facingDir_ = { dx / length, 0.0f, dz / length };
-	worldTransform_.rotation_.y = std::atan2(dx, dz) + modelYawOffset_;
-}
-
 void Player::UpdateBullets() {
 	for (auto &bullet : bullets_) {
 		bullet->Update();
@@ -216,8 +195,7 @@ void Player::Move() {
 	const bool isFacingLocked =
 		input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT);
 
-	// (ロックオン中は FaceLockOnTarget が向きを決めるので、ここでは変えない)
-	if (!isFacingLocked && !isLockedOn_) {
+	if (!isFacingLocked) {
 		// 最後に入力した方向へ向きを合わせる
 		// (Y軸回転 0 が +Z 向きのモデルを想定。入力がない間は直前の向きを保つ)
 		worldTransform_.rotation_.y = std::atan2(worldX, worldZ) + modelYawOffset_;

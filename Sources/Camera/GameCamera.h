@@ -20,7 +20,8 @@ struct CameraRect {
 // カメラ位置は注視点から一定のオフセットを足して求める。
 //
 // ロックオン:対象の位置を渡すと、対象がプレイヤーの真正面(画面の真上方向)に来るように、
-// カメラがプレイヤーの周りを回る。解除すると、元の向き(+Z が画面の上)へなめらかに戻る。
+// カメラがプレイヤーの周りを回る。対象が遠くても、プレイヤーと対象の両方が映るように、
+// 焦点を対象の方へずらす。解除すると、元の向き(+Z が画面の上)へなめらかに戻る。
 class GameNormalCamera {
 public:
     void Initialize();
@@ -107,19 +108,32 @@ private:
     KamataEngine::Camera camera_{};
     Player *target_ = nullptr;
 
-    // 見下ろし角(60度)
-    float pitch_ = 3.14159265f / 3.0f;
+    // 見下ろし角(30度)。90度で真下、小さいほど水平に近づく
+    float pitch_ = 30.0f * 3.14159265f / 180.0f;
 
-    // カメラの高さ(Y座標)
-    float height_ = 40.0f;
+    // カメラの高さ(Y座標)。見下ろし角を下げたときは、高さも下げて自機に近づける
+    // (30度で高さ40だと、カメラ1が自機の約69も後ろに下がり、自機が小さくなる)
+    float height_ = 18.0f;
 
     // カメラの向き(Y軸回転)と、向きを変える速さ(1フレームあたりの補間率)
     float yaw_ = 0.0f;
     float yawRate_ = 0.08f;
 
+    // 1フレームあたりの最大回転量(ラジアン。約3.4度)。
+    // 対象が大きく離れていても、カメラが急に振られないようにする
+    static constexpr float kMaxYawStep = 0.06f;
+
     // ロックオン
     bool isLockedOn_ = false;
     KamataEngine::Vector3 lockOnTarget_{};
+
+    // ロックオンの度合い(0〜1)。入/切のときに、焦点や余裕が急に飛ばないよう、なめらかに変える
+    float lockOnBlend_ = 0.0f;
+    static constexpr float kLockOnBlendRate = 0.1f;
+
+    // ロック中、焦点をプレイヤーから対象の方へずらす割合と、その最大距離
+    static constexpr float kLockOnFocusBias = 0.35f;
+    static constexpr float kLockOnMaxShift = 10.0f;
 
     // 注視点(地面上の点、Yは0)
     KamataEngine::Vector3 focus_{};

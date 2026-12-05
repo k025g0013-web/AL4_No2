@@ -10,7 +10,7 @@ void WipeManager::Initialize() {
     uint32_t textureHandle = AssetManager::GetInstance()->GetTextureHandle("white1x1.png");
 
     // スプライト生成
-    sprite_ = std::unique_ptr<Sprite>(Sprite::Create(textureHandle, { -kScreenWidth, 0.0f }));
+    sprite_ = std::unique_ptr<Sprite>(Sprite::Create(textureHandle, { kScreenWidth, 0.0f }));
 
     sprite_->SetSize({ kScreenWidth, kScreenHeight });
     sprite_->SetColor({ 0.0f, 0.0f, 0.0f, 1.0f });

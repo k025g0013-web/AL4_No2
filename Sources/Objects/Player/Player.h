@@ -60,19 +60,6 @@ public:
 	// Update() の前に毎フレーム呼ぶ
 	void SetCameraDirection(const KamataEngine::Camera &camera);
 
-	// ロックオン中の対象の位置を渡す(ロック中は、毎フレーム渡し直す)
-	// ロック中は、入力や Shift にかかわらず常に対象の方を向き、弾も対象へ飛ぶ。
-	// 移動は通常どおりできる(対象の周りを回りながら撃てる)
-	void SetLockOnTarget(const KamataEngine::Vector3 &targetPosition) {
-		isLockedOn_ = true;
-		lockOnTarget_ = targetPosition;
-	}
-
-	// ロックオンを解除する
-	void ClearLockOnTarget() {
-		isLockedOn_ = false;
-	}
-
 	// 円形の移動可能範囲を設定する(矩形の範囲に加えて、この円の内側にも収める)
 	void SetMovableCircle(float centerX, float centerZ, float radius) {
 		useCircle_ = true;
@@ -94,9 +81,6 @@ private:
 
 	// スペースキーで弾を発射する(押しっぱなしで連射)
 	void Fire();
-
-	// ロックオン中は、対象の方へ向きと発射方向を合わせる
-	void FaceLockOnTarget();
 
 	// 弾の更新と、寿命が尽きた弾の削除
 	void UpdateBullets();
@@ -152,10 +136,6 @@ private:
 	float circleCenterX_ = 0.0f;
 	float circleCenterZ_ = 0.0f;
 	float circleRadius_ = 0.0f;
-
-	// ロックオン
-	bool isLockedOn_ = false;
-	KamataEngine::Vector3 lockOnTarget_{ 0.0f, 0.0f, 0.0f };
 
 	// 入力を受け付けるか
 	bool inputEnabled_ = true;
