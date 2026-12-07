@@ -56,12 +56,9 @@
     <ClCompile Include="Sources\Objects\Player\LockOn.cpp">
       <Filter>Sources\Objects\Player</Filter>
     </ClCompile>
-    <ClCompile Include="Sources\Effect\WipeManager.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossRings.cpp">
       <Filter>Sources\Objects\Boss</Filter>
     </ClCompile>
-    <ClCompile Include="Sources\Scene\BossIntroduction.cpp" />
-    <ClCompile Include="Sources\Scene\TutorialSequence.cpp" />
     <ClCompile Include="Sources\Command\Player\MoveCommand.cpp">
       <Filter>Sources\Command\Player</Filter>
     </ClCompile>
@@ -76,6 +73,24 @@
     </ClCompile>
     <ClCompile Include="Sources\Objects\Stage\Stage.cpp">
       <Filter>Sources\Objects\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Effect\WipeManager.cpp">
+      <Filter>Sources\Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Scene\BossIntroduction.cpp">
+      <Filter>Sources\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Command\Player\SwitchTargetCommand.cpp">
+      <Filter>Sources\Command\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Scene\GameState\BattleState.cpp">
+      <Filter>Sources\Scene\GameState</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Scene\GameState\BossIntroductionState.cpp">
+      <Filter>Sources\Scene\GameState</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Scene\GameState\TutorialState.cpp">
+      <Filter>Sources\Scene\GameState</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -120,6 +135,12 @@
     </Filter>
     <Filter Include="Sources\Objects\Stage">
       <UniqueIdentifier>{10782cea-0ce7-4145-bf55-e74a6b8c6493}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Effect">
+      <UniqueIdentifier>{7ceb97d0-15b1-4bc0-aa37-86068ca7d7a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Scene\GameState">
+      <UniqueIdentifier>{54d02319-c8ee-407e-87a8-df20322eebf0}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -189,12 +210,9 @@
     <ClInclude Include="Sources\Objects\Player\LockOn.h">
       <Filter>Sources\Objects\Player</Filter>
     </ClInclude>
-    <ClInclude Include="Sources\Effect\WipeManager.h" />
     <ClInclude Include="Sources\Objects\Boss\BossRings.h">
       <Filter>Sources\Objects\Boss</Filter>
     </ClInclude>
-    <ClInclude Include="Sources\Scene\BossIntroduction.h" />
-    <ClInclude Include="Sources\Scene\TutorialSequence.h" />
     <ClInclude Include="Sources\Command\ICommand.h">
       <Filter>Sources\Command</Filter>
     </ClInclude>
@@ -212,6 +230,27 @@
     </ClInclude>
     <ClInclude Include="Sources\Objects\Stage\Stage.h">
       <Filter>Sources\Objects\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Effect\WipeManager.h">
+      <Filter>Sources\Effect</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\BossIntroduction.h">
+      <Filter>Sources\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Command\Player\SwitchTargetCommand.h">
+      <Filter>Sources\Command\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\GameState\BattleState.h">
+      <Filter>Sources\Scene\GameState</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\GameState\BossIntroductionState.h">
+      <Filter>Sources\Scene\GameState</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\GameState\IGameState.h">
+      <Filter>Sources\Scene\GameState</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\GameState\TutorialState.h">
+      <Filter>Sources\Scene\GameState</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

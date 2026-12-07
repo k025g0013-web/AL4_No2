@@ -236,3 +236,16 @@ void Player::UpdateBullets() {
 }
 
 #pragma endregion
+
+#pragma region 視点固定対象
+
+// 対象切り替え要求
+void Player::RequestTargetSwitch(int direction) {
+    if (!inputEnabled_) {
+        return;
+    }
+
+    targetSwitchDirection_ = direction;
+}
+
+#pragma endregion

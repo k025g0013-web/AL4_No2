@@ -186,6 +186,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Command\Player\FireCommand.cpp" />
     <ClCompile Include="Sources\Command\Player\LockFacingCommand.cpp" />
     <ClCompile Include="Sources\Command\Player\MoveCommand.cpp" />
+    <ClCompile Include="Sources\Command\Player\SwitchTargetCommand.cpp" />
     <ClCompile Include="Sources\Effect\WipeManager.cpp" />
     <ClCompile Include="Sources\Input\InputManager.cpp" />
     <ClCompile Include="Sources\Math\Easing.cpp" />
@@ -203,9 +204,11 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Scene\ClearScene.cpp" />
     <ClCompile Include="Sources\Scene\GameOverScene.cpp" />
     <ClCompile Include="Sources\Scene\GameScene.cpp" />
+    <ClCompile Include="Sources\Scene\GameState\BattleState.cpp" />
+    <ClCompile Include="Sources\Scene\GameState\BossIntroductionState.cpp" />
+    <ClCompile Include="Sources\Scene\GameState\TutorialState.cpp" />
     <ClCompile Include="Sources\Scene\SceneManager.cpp" />
     <ClCompile Include="Sources\Scene\TitleScene.cpp" />
-    <ClCompile Include="Sources\Scene\TutorialSequence.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Sources\AI\BehaviorTree.h" />
@@ -217,6 +220,7 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Command\Player\FireCommand.h" />
     <ClInclude Include="Sources\Command\Player\LockFacingCommand.h" />
     <ClInclude Include="Sources\Command\Player\MoveCommand.h" />
+    <ClInclude Include="Sources\Command\Player\SwitchTargetCommand.h" />
     <ClInclude Include="Sources\Effect\WipeManager.h" />
     <ClInclude Include="Sources\Input\InputManager.h" />
     <ClInclude Include="Sources\Math\Easing.h" />
@@ -236,10 +240,13 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Scene\ClearScene.h" />
     <ClInclude Include="Sources\Scene\GameOverScene.h" />
     <ClInclude Include="Sources\Scene\GameScene.h" />
+    <ClInclude Include="Sources\Scene\GameState\BattleState.h" />
+    <ClInclude Include="Sources\Scene\GameState\BossIntroductionState.h" />
+    <ClInclude Include="Sources\Scene\GameState\IGameState.h" />
+    <ClInclude Include="Sources\Scene\GameState\TutorialState.h" />
     <ClInclude Include="Sources\Scene\IScene.h" />
     <ClInclude Include="Sources\Scene\SceneManager.h" />
     <ClInclude Include="Sources\Scene\TitleScene.h" />
-    <ClInclude Include="Sources\Scene\TutorialSequence.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

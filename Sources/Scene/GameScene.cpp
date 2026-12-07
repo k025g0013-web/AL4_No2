@@ -1,17 +1,19 @@
 #include "GameScene.h"
 
+#include "GameState/TutorialState.h"
+#include "GameState/BossIntroductionState.h"
+#include "GameState/BattleState.h"
+
 #include "Asset/AssetManager.h"
 #include "Camera/GameCameraManager.h"
 #include "Objects/Stage/Stage.h"
 #include "Objects/Boss/Boss.h"
-#include "Objects/Boss/Laser.h"
 #include "Objects/Player/LockOn.h"
 #include "Objects/Player/Player.h"
 #include "Objects/Skydome/Skydome.h"
 
 #include <algorithm>
 #include <cfloat>
-#include <cstdio>
 #include <cmath>
 #include <vector>
 #include <imgui.h>
@@ -84,26 +86,44 @@ void GameScene::Initialize() {
     // ボスはまだ登場していない(登場演出まで、見えない状態にしておく)
     boss_->UpdatePresentation(player_->GetPosition(), BossAppearance::Hidden());
 
-    tutorial_.Initialize();
-    phase_ = GamePhase::kTutorial;
-
-    // 2回目以降のプレイは、チュートリアルを飛ばして登場演出から始める
+    // 2回目以降のプレイは、チュートリアルを飛ばして登場演出から始める。
     if (kSkipTutorialOnRetry && g_hasCompletedTutorial) {
-        BeginBossIntroduction();
+        ChangeGameState(IGameState::GameStateType::kBossIntroduction);
+    } else {
+        ChangeGameState(IGameState::GameStateType::kTutorial);
     }
 }
 
 void GameScene::Update() {
-    switch (phase_) {
-    case GamePhase::kTutorial:
-        UpdateTutorial();
+    if (!currentState_) {
+        return;
+    }
+
+    currentState_->Update(*this);
+
+    // Update() が戻ってから State を交換する。
+    // State 自身の Update 中に自分自身を破棄しないため。
+    if (currentState_->HasGameStateChangeRequested()) {
+        const IGameState::GameStateType nextState = currentState_->TakeNextGameState();
+        ChangeGameState(nextState);
+    }
+}
+
+void GameScene::ChangeGameState(IGameState::GameStateType nextState) {
+    switch (nextState) {
+    case IGameState::GameStateType::kTutorial:
+        currentState_ = std::make_unique<TutorialState>();
         break;
-    case GamePhase::kBossIntroduction:
-        UpdateBossIntroduction();
+    case IGameState::GameStateType::kBossIntroduction:
+        currentState_ = std::make_unique<BossIntroductionState>();
         break;
-    case GamePhase::kBattle:
-        UpdateBattle();
+    case IGameState::GameStateType::kBattle:
+        currentState_ = std::make_unique<BattleState>();
         break;
+    }
+
+    if (currentState_) {
+        currentState_->Initialize(*this);
     }
 }
 
@@ -114,7 +134,7 @@ void GameScene::Draw() {
     Model::PreDraw();
 
     skydome_->Draw(camera);
-    arena_->Draw(camera);
+    stage_->Draw(camera);
     boss_->Draw(camera);
     for (BossPart &target : trainingTargets_) {
         target.Draw(camera); // 大きさがほぼ 0 のあいだ(登場演出の後)は何も描かれない
@@ -133,6 +153,10 @@ void GameScene::Draw() {
     }
 
     Sprite::PostDraw();
+
+    if (currentState_) {
+        currentState_->Draw(*this);
+    }
 }
 
 void GameScene::InitializeObjects() {
@@ -150,12 +174,12 @@ void GameScene::InitializeObjects() {
     Model *modelBulletPlayer = assets->GetModel("bulletPlayer");    // プレイヤー　弾
 
     // ボス
-    Model *modelBossCube = assets->GetModel("boss_cube");           // ボス　コア
-    Model *modelBossRingTri = assets->GetModel("boss_ring_tri");    // ボス　輪　三角錐
-    Model *modelBossRingQuad = assets->GetModel("boss_ring_quad");  // ボス　輪　立方体
+    Model *modelBossCube = assets->GetModel("bossCore");            // ボス　コア
+    Model *modelBossRingTri = assets->GetModel("bossRingPyramid");  // ボス　輪　三角錐
+    Model *modelBossRingQuad = assets->GetModel("bossRingPyramid"); // ボス　輪　立方体
     
-    Model *modelBossHand = assets->GetModel("boss_hand");           // ボス　右手
-    Model *modelBossHandMir = assets->GetModel("boss_hand_mirror"); // ボス　左手
+    Model *modelBossRightHand = assets->GetModel("bossRightHand");  // ボス　右手
+    Model *modelBossLeftHand = assets->GetModel("bossLeftHand");    // ボス　左手
 
     Model *modelBulletBoss = assets->GetModel("bulletBoss");        // ボス　弾
     Model *modelLaser = assets->GetModel("laser");                  // レーザー
@@ -164,11 +188,11 @@ void GameScene::InitializeObjects() {
     skydome_ = std::make_unique<Skydome>();
     skydome_->Initialize(modelSkydome);
 
-    arena_ = std::make_unique<Stage>();
-    arena_->Initialize(modelStage, modelLantern);
+    stage_ = std::make_unique<Stage>();
+    stage_->Initialize(modelStage, modelLantern);
     // プレイヤー用定数
-    float stageRadius =    arena_->GetRadius();
-    Vector3 stageCenter =   arena_->GetCenter();
+    float stageRadius = stage_->GetRadius();
+    Vector3 stageCenter = stage_->GetCenter();
 
     player_ = std::make_unique<Player>();
     player_->Initialize(modelPlayer, modelBulletPlayer);
@@ -182,8 +206,8 @@ void GameScene::InitializeObjects() {
     boss_ = std::make_unique<Boss>();
     boss_->Initialize(modelBossCube, 
         { modelBossRingTri, modelBossRingQuad, modelBossRingTri },  // 輪(外側 → 内側)
-        { modelBossHandMir, modelBossHand },                        // 分身体(コア1・コア2)
-        modelLaser, modelBulletBoss, arena_->GetCenter(), arena_->GetRadius());
+        { modelBossLeftHand, modelBossRightHand },                        // 分身体(コア1・コア2)
+        modelLaser, modelBulletBoss, stage_->GetCenter(), stage_->GetRadius());
 
     // カメラ
     cameraManager_ = std::make_unique<GameCameraManager>();
@@ -214,7 +238,7 @@ void GameScene::InitializeSprites() {
 }
 
 void GameScene::InitializeTrainingTargets() {
-    Model *modelTarget = AssetManager::GetInstance()->GetModel("boss_cube");
+    Model *modelTarget = AssetManager::GetInstance()->GetModel("bossCore");
 
     for (int i = 0; i < kTrainingTargetCount; ++i) {
         BossPart &target = trainingTargets_[i];
@@ -226,30 +250,18 @@ void GameScene::InitializeTrainingTargets() {
     }
 }
 
-void GameScene::UpdateLockOn() {
+void GameScene::UpdateLockOn(int cycleDirection, bool useTrainingTargets) {
     Input *input = Input::GetInstance();
 
-    // デバッグカメラの操作中は、ロックオンのキーを受け付けない
+    // デバッグカメラの操作中はロックオン操作を受け付けない
     const bool canOperate = !cameraManager_->IsDebugCamera();
 
     GameNormalCamera &camera = cameraManager_->GetNormalCamera();
 
-    // 切り替えは、画面の左(Q)・右(E)の隣の対象へ
-    int cycleDirection = 0;
-    if (canOperate) {
-        if (input->TriggerKey(DIK_E)) {
-            cycleDirection += 1;
-        }
-        if (input->TriggerKey(DIK_Q)) {
-            cycleDirection -= 1;
-        }
-    }
-
-    // 狙える対象から選ぶ
-    //   チュートリアル中:練習用の的
-    //   戦闘中        :ダメージを与えられるコア(コアが全滅したら本体)
+    // 狙える対象を取得
     std::vector<BossPart *> candidates;
-    if (phase_ == GamePhase::kTutorial) {
+
+    if (useTrainingTargets) {
         for (BossPart &target : trainingTargets_) {
             candidates.push_back(&target);
         }
@@ -257,16 +269,16 @@ void GameScene::UpdateLockOn() {
         candidates = boss_->GetLockOnTargets();
     }
 
+    // ロックオン対象の選択・切り替え
     lockOn_->Update(
         candidates,
         player_->GetPosition(),
         camera.GetYaw(),
-        canOperate && input->TriggerKey(DIK_TAB), // 入。連打で次の対象へ。一周すると切
-        cycleDirection
+        canOperate && input->TriggerKey(DIK_TAB),
+        canOperate ? cycleDirection : 0
     );
 
-    // 対象の位置をカメラへ伝える(ロックしていなければ解除)。
-    // プレイヤーの向きには影響しない(向きは常に入力で自由に決められる)
+    // 選択した対象をカメラへ反映
     if (const BossPart *target = lockOn_->GetTarget()) {
         camera.SetLockOnTarget(target->GetPosition());
     } else {
@@ -283,53 +295,6 @@ void GameScene::UpdateSkydome() {
 // ---------------------------------------------------------------------------------------------
 // チュートリアル
 // ---------------------------------------------------------------------------------------------
-
-void GameScene::UpdateTutorial() {
-    Input *input = Input::GetInstance();
-
-    // ロックオンの入力と対象の更新(練習用の的を狙う)
-    UpdateLockOn();
-
-    // デバッグカメラ操作中はプレイヤーを動かさない
-    player_->SetInputEnabled(!cameraManager_->IsDebugCamera());
-
-    // 上下左右キーを、通常カメラの画面の向きに合わせて移動方向へ変換する
-    player_->SetCameraDirection(cameraManager_->GetNormalCamera().GetCamera());
-    player_->Update();
-
-    // 練習用の的と、(まだ見えない)ボスの更新。デモのレーザーもここで動く
-    UpdateTrainingTargets(1.0f);
-    boss_->UpdatePresentation(player_->GetPosition(), BossAppearance::Hidden());
-
-    // 達成の判定(「いま起きたこと」を集めて、TutorialSequence へ渡す)
-    TutorialSequence::Observation observation;
-    observation.playerPosition = player_->GetPosition();
-    observation.isFacingLocked = input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT);
-    observation.targetHits = CheckTutorialHits();
-    observation.isLockedOn = lockOn_->IsLockedOn();
-    observation.lockTarget = lockOn_->GetTarget();
-    observation.dodgeResult = UpdateDemoLaser();
-    tutorial_.Update(observation);
-
-    // 回避の段階:レーザーを撃つ(自機のいまの位置を通る直線。予告線のあいだに避ける)
-    if (tutorial_.WantsDemoLaser()) {
-        demoLaser_ = boss_->FireDemoLaser();
-        isDemoLaserHit_ = false;
-        tutorial_.OnDemoLaserFired();
-    }
-
-    // プレイヤーの更新後にカメラを更新(F1 でデバッグカメラ切り替え)
-    cameraManager_->Update();
-    UpdateSkydome();
-
-    // ENTER でスキップ / すべて達成して少し待ったら、ボス登場演出へ
-    if (input->TriggerKey(DIK_RETURN) || tutorial_.IsReadyToProceed()) {
-        BeginBossIntroduction();
-        return;
-    }
-
-    DrawTutorialUI();
-}
 
 void GameScene::UpdateTrainingTargets(float visualScale) {
     for (BossPart &target : trainingTargets_) {
@@ -367,46 +332,15 @@ int GameScene::CheckTutorialHits() {
     return hitCount;
 }
 
-TutorialSequence::DodgeResult GameScene::UpdateDemoLaser() {
-    if (demoLaser_ == nullptr) {
-        return TutorialSequence::DodgeResult::kNone;
-    }
-
-    // デモのレーザーがまだ残っているか(ポインタを比べるだけで、中身には触れない)
-    bool isAlive = false;
-    for (const auto &laser : boss_->GetLasers()) {
-        if (laser.get() == demoLaser_) {
-            isAlive = true;
-            break;
-        }
-    }
-
-    if (isAlive) {
-        // 当たったかを覚えておく(チュートリアルなので、プレイヤーのHPは減らない)
-        if (demoLaser_->IsHarmful() &&
-            demoLaser_->HitsCircle(player_->GetPosition(), player_->GetHitRadius())) {
-            isDemoLaserHit_ = true;
-        }
-        return TutorialSequence::DodgeResult::kNone;
-    }
-
-    // レーザーが消えた:当たらずに終わったか、当たったか
-    demoLaser_ = nullptr;
-    return isDemoLaserHit_ ? TutorialSequence::DodgeResult::kFailed
-                           : TutorialSequence::DodgeResult::kSuccess;
-}
-
 // ---------------------------------------------------------------------------------------------
 // ボス登場演出
 // ---------------------------------------------------------------------------------------------
 
 void GameScene::BeginBossIntroduction() {
-    phase_ = GamePhase::kBossIntroduction;
     g_hasCompletedTutorial = true;
 
-    // ロックオンとデモのレーザーを片づける(的は、演出の最初に小さくなって消える)
+    // ロックオンを解除し、ボスの攻撃を片づける(的は演出中に小さくなって消える)
     lockOn_->Reset();
-    demoLaser_ = nullptr;
     boss_->ClearAttacks();
 
     GameNormalCamera &camera = cameraManager_->GetNormalCamera();
@@ -433,7 +367,7 @@ void GameScene::BeginBossIntroduction() {
     introduction_.Begin(boss_->GetPosition(), startPose, endPose);
 }
 
-void GameScene::UpdateBossIntroduction() {
+bool GameScene::UpdateBossIntroduction() {
     Input *input = Input::GetInstance();
 
     // プレイヤーの操作は止める(飛んでいる弾と、無敵時間だけ進める)
@@ -442,8 +376,7 @@ void GameScene::UpdateBossIntroduction() {
 
     // ENTER でスキップ
     if (input->TriggerKey(DIK_RETURN)) {
-        BeginBattle();
-        return;
+        return true;
     }
 
     introduction_.Update();
@@ -461,12 +394,7 @@ void GameScene::UpdateBossIntroduction() {
     UpdateOverlaySprites();
 
     // 演出が終わったら戦闘開始(カメラ・ボスの見た目は、戦闘開始時の状態にちょうど一致している)
-    if (introduction_.IsFinished()) {
-        BeginBattle();
-        return;
-    }
-
-    DrawIntroductionUI();
+    return introduction_.IsFinished();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -474,7 +402,6 @@ void GameScene::UpdateBossIntroduction() {
 // ---------------------------------------------------------------------------------------------
 
 void GameScene::BeginBattle() {
-    phase_ = GamePhase::kBattle;
 
     // チュートリアル・演出中に発射した弾やレーザーが、戦闘開始直後に当たらないようにする
     player_->ClearBullets();
@@ -504,15 +431,17 @@ void GameScene::BeginBattle() {
 }
 
 void GameScene::UpdateBattle() {
-    // ロックオンの入力と対象の更新(カメラとプレイヤーへ反映する)
-    UpdateLockOn();
-
     // デバッグカメラ操作中はプレイヤーを動かさない
     player_->SetInputEnabled(!cameraManager_->IsDebugCamera());
 
-    // 上下左右キーを、通常カメラの画面の向きに合わせて移動方向へ変換する
+    // カメラの向きに合わせて移動方向を設定
     player_->SetCameraDirection(cameraManager_->GetNormalCamera().GetCamera());
+
+    // プレイヤーの更新（Commandによる入力処理）
     player_->Update();
+
+    // ロックオン対象の更新
+    UpdateLockOn(player_->ConsumeTargetSwitchDirection(), false);
 
     // ボスの更新(プレイヤーの方を向き、距離を保つ)と、当たり判定
     boss_->Update(player_->GetPosition());
@@ -525,7 +454,6 @@ void GameScene::UpdateBattle() {
     // 戦闘開始の表示
     if (battleBannerTimer_ > 0) {
         --battleBannerTimer_;
-        DrawBattleBanner();
     }
 
     CheckGameResult();
@@ -540,94 +468,6 @@ void GameScene::UpdateOverlaySprites() {
     letterboxTop_->SetPosition({ 0.0f, -kLetterboxHeight * (1.0f - letterboxRatio_) });
     letterboxBottom_->SetPosition({ 0.0f, kScreenHeight - kLetterboxHeight * letterboxRatio_ });
     flashOverlay_->SetColor({ 1.0f, 0.05f, 0.05f, flashAlpha_ });
-}
-
-void GameScene::DrawTutorialUI() {
-    // 画面左上に小さなチェックリストを表示する。ゲーム画面を大きく隠さない。
-    const ImGuiIO &io = ImGui::GetIO();
-    ImDrawList *draw = ImGui::GetForegroundDrawList();
-    ImFont *font = ImGui::GetFont();
-
-    constexpr float panelX = 22.0f;
-    constexpr float panelY = 22.0f;
-    constexpr float panelW = 310.0f;
-    constexpr float headerH = 42.0f;
-    constexpr float rowH = 29.0f;
-    constexpr float panelH = headerH + rowH * TutorialSequence::kStepCount + 58.0f;
-
-    const ImU32 panel = Rgba(7, 12, 22, 0.78f);
-    const ImU32 edge = Rgba(100, 175, 210, 0.65f);
-    const ImU32 white = Rgba(240, 245, 250, 1.0f);
-    const ImU32 muted = Rgba(165, 180, 195, 0.9f);
-    const ImU32 cyan = Rgba(80, 205, 240, 1.0f);
-    const ImU32 green = Rgba(105, 225, 155, 1.0f);
-    const ImU32 gold = Rgba(255, 215, 110, 1.0f);
-
-    // Windows.h の min / max マクロとの衝突を避けるため、変数名を変更する。
-    const ImVec2 panelMin(panelX, panelY);
-    const ImVec2 panelMax(panelX + panelW, panelY + panelH);
-    draw->AddRectFilled(panelMin, panelMax, panel, 8.0f);
-    draw->AddRect(panelMin, panelMax, edge, 8.0f, 0, 1.2f);
-
-    draw->AddText(font, 18.0f, ImVec2(panelX + 14.0f, panelY + 11.0f), cyan, "TUTORIAL");
-    char count[24]{};
-    std::snprintf(count, sizeof(count), "%02d / %02d",
-        (std::min)(tutorial_.GetStepNumber(), TutorialSequence::kStepCount),
-        TutorialSequence::kStepCount);
-    const ImVec2 countSize = font->CalcTextSizeA(15.0f, FLT_MAX, 0.0f, count);
-    draw->AddText(font, 15.0f,
-        ImVec2(panelX + panelW - countSize.x - 14.0f, panelY + 13.0f), muted, count);
-
-    for (int i = 0; i < TutorialSequence::kStepCount; ++i) {
-        const float y = panelY + headerH + rowH * static_cast<float>(i);
-        const bool done = tutorial_.IsStepDone(i);
-        const bool current = !tutorial_.IsFinished() && i == tutorial_.GetStepNumber() - 1;
-        const ImU32 rowColor = current ? Rgba(50, 105, 135, 0.42f) : Rgba(0, 0, 0, 0.0f);
-        if (current) {
-            draw->AddRectFilled(ImVec2(panelX + 8.0f, y + 1.0f),
-                ImVec2(panelX + panelW - 8.0f, y + rowH - 1.0f), rowColor, 5.0f);
-        }
-
-        const ImVec2 checkCenter(panelX + 25.0f, y + rowH * 0.5f);
-        const ImU32 checkColor = done ? green : (current ? gold : muted);
-        draw->AddCircle(checkCenter, 8.0f, checkColor, 16, 1.6f);
-        if (done) {
-            draw->AddLine(ImVec2(checkCenter.x - 4.0f, checkCenter.y),
-                ImVec2(checkCenter.x - 1.0f, checkCenter.y + 3.0f), green, 2.0f);
-            draw->AddLine(ImVec2(checkCenter.x - 1.0f, checkCenter.y + 3.0f),
-                ImVec2(checkCenter.x + 5.0f, checkCenter.y - 4.0f), green, 2.0f);
-        } else if (current) {
-            draw->AddCircleFilled(checkCenter, 3.0f, gold, 12);
-        }
-
-        const char *name = TutorialSequence::GetStepName(i);
-        draw->AddText(font, 16.0f, ImVec2(panelX + 45.0f, y + 6.0f),
-            done ? green : (current ? white : muted), name);
-    }
-
-    // 現在の操作説明と進行度
-    const float infoY = panelY + headerH + rowH * TutorialSequence::kStepCount + 7.0f;
-    if (!tutorial_.IsFinished()) {
-        const int index = tutorial_.GetStepNumber() - 1;
-        draw->AddText(font, 14.0f, ImVec2(panelX + 14.0f, infoY), cyan,
-            TutorialSequence::GetStepInstruction(index));
-        const float barX = panelX + 14.0f;
-        const float barY = infoY + 23.0f;
-        const float barW = panelW - 28.0f;
-        draw->AddRectFilled(ImVec2(barX, barY), ImVec2(barX + barW, barY + 4.0f),
-            Rgba(70, 85, 100, 0.9f), 2.0f);
-        draw->AddRectFilled(ImVec2(barX, barY),
-            ImVec2(barX + barW * Saturate(tutorial_.GetProgress()), barY + 4.0f), cyan, 2.0f);
-    } else {
-        draw->AddText(font, 14.0f, ImVec2(panelX + 14.0f, infoY), green, "TRAINING COMPLETE");
-    }
-
-    // スキップ案内はパネルの外、右下に小さく表示
-    const char *skipText = "ENTER : SKIP";
-    const ImVec2 skipSize = font->CalcTextSizeA(14.0f, FLT_MAX, 0.0f, skipText);
-    const float skipX = io.DisplaySize.x - skipSize.x - 24.0f;
-    const float skipY = io.DisplaySize.y - 27.0f;
-    draw->AddText(font, 14.0f, ImVec2(skipX, skipY), muted, skipText);
 }
 
 void GameScene::DrawIntroductionUI() {
