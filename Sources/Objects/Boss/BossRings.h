@@ -22,7 +22,18 @@ public:
 
 	// center    : 輪の中心(本体の位置)
 	// bodyScale : 本体の拡大率。いちばん外の輪の半径がこの値になる
-	void Update(const KamataEngine::Vector3 &center, float bodyScale);
+	void Update(const KamataEngine::Vector3 &center, float bodyScale) {
+		Update(center, bodyScale, { 1.0f, 1.0f, 1.0f }, 1.0f);
+	}
+
+	// 登場演出用
+	//   ringScale  : 輪ごとの大きさの倍率(0 のあいだは描画しない)
+	//   speedScale : 回る速さの倍率(1 が通常)
+	void Update(
+		const KamataEngine::Vector3 &center,
+		float bodyScale,
+		const std::array<float, kRingCount> &ringScale,
+		float speedScale);
 
 	void Draw(const KamataEngine::Camera &camera);
 
@@ -30,8 +41,9 @@ private:
 	struct Ring {
 		KamataEngine::Model *model = nullptr;
 		KamataEngine::WorldTransform worldTransform{};
+		bool isVisible = true;
 	};
 
 	std::array<Ring, kRingCount> rings_;
-	int frame_ = 0;
+	float time_ = 0.0f; // 回転の進み具合(フレーム数 × 速さの倍率)
 };

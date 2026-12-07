@@ -32,6 +32,16 @@ public:
 		hoverHeight_ = height;
 	}
 
+	// 見た目の大きさの倍率(登場演出用。0 で見えない。当たり判定の半径は変わらない)
+	void SetVisualScale(float scale) {
+		visualScale_ = scale;
+	}
+
+	// 被弾演出だけを再生する(ダメージは与えない。チュートリアルの的に使う)
+	void PlayHitFlash() {
+		hitTimer_ = kHitFlashFrames;
+	}
+
 	// 自転させる(向き FaceToward とは別に、毎フレーム speed ぶんずつ回す。ラジアン)
 	// 立方体のように、向きを問わないモデルを回したいときに使う
 	void SetSpin(const KamataEngine::Vector3 &speedPerFrame) {
@@ -79,6 +89,7 @@ private:
 	float baseScale_ = 1.0f;
 	float radius_ = 1.0f;
 	float hoverHeight_ = 0.0f; // 見た目だけ浮かせる高さ
+	float visualScale_ = 1.0f; // 見た目の大きさの倍率(登場演出用)
 
 	// 自転(向きとは別に、見た目だけ回す)
 	KamataEngine::Vector3 spinSpeed_{ 0.0f, 0.0f, 0.0f };

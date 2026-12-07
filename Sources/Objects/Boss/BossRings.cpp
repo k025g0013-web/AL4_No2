@@ -37,19 +37,28 @@ void BossRings::Initialize(const std::array<Model *, kRingCount> &ringModels) {
 		assert(ringModels[i]);
 		rings_[i].model = ringModels[i];
 		rings_[i].worldTransform.Initialize();
+		rings_[i].isVisible = true;
 	}
-	frame_ = 0;
+	time_ = 0.0f;
 }
 
-void BossRings::Update(const Vector3 &center, float bodyScale) {
-	++frame_;
-	const float t = static_cast<float>(frame_);
+void BossRings::Update(
+	const Vector3 &center,
+	float bodyScale,
+	const std::array<float, kRingCount> &ringScale,
+	float speedScale
+) {
+	time_ += speedScale;
+	const float t = time_;
 
 	for (int i = 0; i < kRingCount; ++i) {
 		const RingSpec &spec = kRingSpecs[i];
 		WorldTransform &wt = rings_[i].worldTransform;
 
-		const float s = bodyScale * spec.scale;
+		// 大きさがほぼ 0 のあいだは描画しない(登場前)
+		rings_[i].isVisible = ringScale[i] > 0.01f;
+
+		const float s = bodyScale * spec.scale * ringScale[i];
 
 		// ① 輪の軸(モデルの Y 軸)まわりに自転させる(大きさもここで掛ける)
 		const Matrix4x4 spinMatrix = MakeAffineMatrix(
@@ -76,6 +85,9 @@ void BossRings::Update(const Vector3 &center, float bodyScale) {
 
 void BossRings::Draw(const Camera &camera) {
 	for (Ring &ring : rings_) {
+		if (!ring.isVisible) {
+			continue;
+		}
 		ring.model->Draw(ring.worldTransform, camera);
 	}
 }

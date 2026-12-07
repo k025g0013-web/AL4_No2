@@ -2,6 +2,7 @@
 #include "AI/BehaviorTree.h"
 #include "KamataEngine.h"
 #include "BossBullet.h"
+#include "BossAppearance.h"
 #include "BossPart.h"
 #include "BossRings.h"
 #include "Laser.h"
@@ -74,6 +75,19 @@ public:
 
 	// 更新(targetPosition は狙う相手=プレイヤーの位置)
 	void Update(const KamataEngine::Vector3 &targetPosition);
+
+	// チュートリアル・登場演出用。攻撃は進めず、パーツの向きと見た目(appearance の状態)だけを更新する
+	// (発射済みのレーザーの更新は行う。Update() を呼ぶと、見た目は戦闘中の状態へ戻る)
+	void UpdatePresentation(
+		const KamataEngine::Vector3 &targetPosition,
+		const BossAppearance &appearance);
+
+	// チュートリアル用:自機を通るレーザーを1本撃つ。撃ったレーザーを返す
+	// (UpdatePresentation で狙う相手の位置を渡してから呼ぶ)
+	const Laser *FireDemoLaser();
+
+	// 発射済みのレーザー・弾をすべて消す
+	void ClearAttacks();
 	void Draw(const KamataEngine::Camera &camera);
 
 	// 撃破されたか(本体の体力が尽きたら撃破)
@@ -128,8 +142,11 @@ private:
 	// 行動の木を組み立てる
 	void BuildBehaviorTree();
 
-	// 本体とコアを、プレイヤーの方へ向けて、無敵状態と見た目を更新する
+	// 本体とコアを、プレイヤーの方へ向けて、無敵状態と見た目(appearance_)を更新する
 	void UpdateParts();
+
+	// レーザーの更新と、消えたレーザーの削除
+	void UpdateLasers();
 
 	// 各コアの攻撃(生きているコアが、それぞれ自分の間隔・パターンで撃つ)
 	void UpdateCoreAttacks();
@@ -162,6 +179,9 @@ private:
 	std::array<Core, kCoreCount> cores_;
 	BossRings rings_; // 本体を囲む輪(演出のみ)
 
+	// 見た目の状態(戦闘中は初期値のまま。登場演出のときだけ UpdatePresentation で変わる)
+	BossAppearance appearance_;
+
 	// モデル(攻撃用)
 	KamataEngine::Model *laserModel_ = nullptr;
 	KamataEngine::Model *bulletModel_ = nullptr;
@@ -183,8 +203,8 @@ private:
 	static constexpr float kCoreRadius = 1.5f;
 
 	// 見た目だけ浮かせる高さ(0 にすると地面の高さに置く。当たり判定の位置は変わらない)
-	static constexpr float kBodyHoverHeight = 3.0f;
-	static constexpr float kCoreHoverHeight = 1.6f;
+	static constexpr float kBodyHoverHeight = BossAppearance::kBodyHover;
+	static constexpr float kCoreHoverHeight = BossAppearance::kCoreHover;
 
 	// 戦闘開始から攻撃を始めるまでの待ち時間
 	static constexpr int kStartDelayFrames = 90;

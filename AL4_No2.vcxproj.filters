@@ -47,9 +47,6 @@
     <ClCompile Include="Sources\Objects\Boss\Laser.cpp">
       <Filter>Sources\Objects\Boss</Filter>
     </ClCompile>
-    <ClCompile Include="Sources\Objects\Arena\Arena.cpp">
-      <Filter>Sources\Objects\Arena</Filter>
-    </ClCompile>
     <ClCompile Include="Sources\Objects\Boss\BossBullet.cpp">
       <Filter>Sources\Objects\Boss</Filter>
     </ClCompile>
@@ -62,6 +59,23 @@
     <ClCompile Include="Sources\Effect\WipeManager.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossRings.cpp">
       <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Scene\BossIntroduction.cpp" />
+    <ClCompile Include="Sources\Scene\TutorialSequence.cpp" />
+    <ClCompile Include="Sources\Command\Player\MoveCommand.cpp">
+      <Filter>Sources\Command\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Command\Player\FireCommand.cpp">
+      <Filter>Sources\Command\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Command\Player\LockFacingCommand.cpp">
+      <Filter>Sources\Command\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Input\InputManager.cpp">
+      <Filter>Sources\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Stage\Stage.cpp">
+      <Filter>Sources\Objects\Stage</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -92,11 +106,20 @@
     <Filter Include="Sources\Objects\Boss">
       <UniqueIdentifier>{e1e0be88-025a-425a-aad0-29e753bc8db5}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Sources\Objects\Arena">
-      <UniqueIdentifier>{10782cea-0ce7-4145-bf55-e74a6b8c6493}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Sources\AI">
       <UniqueIdentifier>{0cba6707-750d-47ec-853f-f09dc743dfec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Command">
+      <UniqueIdentifier>{401e382d-a751-44ea-b5fa-05242cfd0460}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Command\Player">
+      <UniqueIdentifier>{ba3651ce-5f5b-4230-9d90-7c3f549c2047}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Input">
+      <UniqueIdentifier>{d361cc96-aac6-4537-ad4d-37fb9b42babe}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\Objects\Stage">
+      <UniqueIdentifier>{10782cea-0ce7-4145-bf55-e74a6b8c6493}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -154,9 +177,6 @@
     <ClInclude Include="Sources\Objects\Boss\Laser.h">
       <Filter>Sources\Objects\Boss</Filter>
     </ClInclude>
-    <ClInclude Include="Sources\Objects\Arena\Arena.h">
-      <Filter>Sources\Objects\Arena</Filter>
-    </ClInclude>
     <ClInclude Include="Sources\Objects\Boss\BossBullet.h">
       <Filter>Sources\Objects\Boss</Filter>
     </ClInclude>
@@ -172,6 +192,26 @@
     <ClInclude Include="Sources\Effect\WipeManager.h" />
     <ClInclude Include="Sources\Objects\Boss\BossRings.h">
       <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\BossIntroduction.h" />
+    <ClInclude Include="Sources\Scene\TutorialSequence.h" />
+    <ClInclude Include="Sources\Command\ICommand.h">
+      <Filter>Sources\Command</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Command\Player\MoveCommand.h">
+      <Filter>Sources\Command\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Command\Player\FireCommand.h">
+      <Filter>Sources\Command\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Command\Player\LockFacingCommand.h">
+      <Filter>Sources\Command\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Input\InputManager.h">
+      <Filter>Sources\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Stage\Stage.h">
+      <Filter>Sources\Objects\Stage</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

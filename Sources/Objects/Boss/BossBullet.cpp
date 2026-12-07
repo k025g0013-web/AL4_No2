@@ -11,6 +11,7 @@ void BossBullet::Initialize(Model *model, const Vector3 &position, const Vector3
 	model_ = model;
 	velocity_ = velocity;
 
+	// ワールド変換の初期化
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
 	worldTransform_.scale_ = { kScale, kScale, kScale };

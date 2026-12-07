@@ -38,7 +38,7 @@ private:
 	KamataEngine::Model *model_ = nullptr;
 
 	// 1フレームあたりの移動量
-	KamataEngine::Vector3 velocity_{ 0.0f, 0.0f, 0.0f };
+	KamataEngine::Vector3 velocity_{};
 
 	// 当たり判定の半径
 	static constexpr float kRadius = 0.5f;
