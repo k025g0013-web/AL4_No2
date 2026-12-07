@@ -12,7 +12,7 @@ void Skydome::Initialize(Model *model) {
 	worldTransform_.Initialize();
 
 	// 初期位置設定
-	worldTransform_.translation_ = { 0.0f, 0.0f, 0.0f };
+	worldTransform_.translation_ = {};
 }
 
 void Skydome::Update() {

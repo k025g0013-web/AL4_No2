@@ -13,9 +13,8 @@ void PlayerBullet::Initialize(Model *model, const Vector3 &position, const Vecto
 	// ワールド変換の初期化
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
+	worldTransform_.scale_ = { 0.5f, 0.5f, 0.5f };
 	worldTransform_.rotation_.y = yaw;
-
-	worldTransform_.scale_ = { 0.4f, 0.4f, 0.4f };
 }
 
 void PlayerBullet::Update() {
@@ -29,11 +28,9 @@ void PlayerBullet::Update() {
 	worldTransform_.translation_.y += velocity_.y;
 	worldTransform_.translation_.z += velocity_.z;
 
-	// worldTransform
+	// アフィン変換行列
 	worldTransform_.matWorld_ = MakeAffineMatrix(
-		worldTransform_.scale_,
-		worldTransform_.rotation_,
-		worldTransform_.translation_
+		worldTransform_.scale_, worldTransform_.rotation_, worldTransform_.translation_
 	);
 	worldTransform_.TransferMatrix();
 }

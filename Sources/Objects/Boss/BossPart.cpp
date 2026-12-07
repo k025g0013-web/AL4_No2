@@ -18,6 +18,7 @@ void BossPart::Initialize(Model *model, float scale, float radius, int maxHP) {
 	invulnerable_ = false;
 	hitTimer_ = 0;
 	spinAngle_ = { 0.0f, 0.0f, 0.0f };
+	visualScale_ = 1.0f;
 
 	worldTransform_.Initialize();
 }
@@ -42,7 +43,7 @@ void BossPart::FaceToward(const Vector3 &target) {
 
 void BossPart::Update() {
 	// 被弾演出(一瞬だけ膨らむ)
-	float scale = baseScale_;
+	float scale = baseScale_ * visualScale_;
 	if (hitTimer_ > 0) {
 		scale *= 1.0f + 0.1f * static_cast<float>(hitTimer_) / static_cast<float>(kHitFlashFrames);
 		--hitTimer_;
@@ -72,7 +73,8 @@ void BossPart::Update() {
 }
 
 void BossPart::Draw(const Camera &camera) {
-	if (IsDead()) {
+	// 撃破後・登場前(大きさがほぼ 0)は描画しない
+	if (IsDead() || visualScale_ < 0.01f) {
 		return;
 	}
 

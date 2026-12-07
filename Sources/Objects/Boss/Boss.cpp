@@ -35,6 +35,8 @@ const BossCoreSpec kCoreSpecs[Boss::kCoreCount] = {
 static_assert(std::size(kCoreSpecs) == Boss::kCoreCount, "kCoreSpecs の行数が Boss::kCoreCount と合っていません");
 } // namespace
 
+static_assert(BossAppearance::kCoreCount == Boss::kCoreCount, "BossAppearance::kCoreCount が Boss::kCoreCount と合っていません");
+
 void Boss::Initialize(
 	Model *bodyModel,
 	const std::array<Model *, BossRings::kRingCount> &ringModels,
@@ -58,6 +60,8 @@ void Boss::Initialize(
 
 	arenaCenter_ = arenaCenter;
 	arenaRadius_ = arenaRadius;
+
+	appearance_ = BossAppearance{};
 
 	startDelay_ = kStartDelayFrames;
 	bodyAttackDelay_ = kBodyAttackDelayFrames;
@@ -149,6 +153,9 @@ void Boss::BuildBehaviorTree() {
 }
 
 void Boss::Update(const Vector3 &targetPosition) {
+	// 戦闘中は、見た目を通常の状態(浮遊量・大きさ・自転速度)へ戻す
+	appearance_ = BossAppearance{};
+
 	targetPosition_ = targetPosition;
 
 	// 撃破後は、残っている攻撃も消して何もしない
@@ -184,12 +191,7 @@ void Boss::Update(const Vector3 &targetPosition) {
 	}
 
 	// レーザーの更新と、消えたレーザーの削除
-	for (auto &laser : lasers_) {
-		laser->Update();
-	}
-	lasers_.remove_if([](const std::unique_ptr<Laser> &laser) {
-		return laser->IsDead();
-	});
+	UpdateLasers();
 
 	// 弾の更新と、ステージの外へ出た弾・消えた弾の削除
 	const float limit = arenaRadius_ + 10.0f;
@@ -207,6 +209,39 @@ void Boss::Update(const Vector3 &targetPosition) {
 	});
 }
 
+
+void Boss::UpdatePresentation(
+	const Vector3 &targetPosition,
+	const BossAppearance &appearance
+) {
+	// チュートリアル・登場演出中は攻撃を進めず、見た目だけ更新する
+	targetPosition_ = targetPosition;
+	appearance_ = appearance;
+	UpdateParts();
+
+	// チュートリアルで撃ったレーザーは、ここで動かす
+	UpdateLasers();
+}
+
+const Laser *Boss::FireDemoLaser() {
+	FireSlash();
+	return lasers_.back().get();
+}
+
+void Boss::ClearAttacks() {
+	lasers_.clear();
+	bullets_.clear();
+}
+
+void Boss::UpdateLasers() {
+	for (auto &laser : lasers_) {
+		laser->Update();
+	}
+	lasers_.remove_if([](const std::unique_ptr<Laser> &laser) {
+		return laser->IsDead();
+	});
+}
+
 void Boss::UpdateParts() {
 	// コアが残っている間、本体はダメージを受けない
 	body_.SetInvulnerable(!AreCoresDestroyed());
@@ -217,13 +252,26 @@ void Boss::UpdateParts() {
 		core.part.FaceToward(targetPosition_);
 	}
 
+	// 見た目の状態(浮かせる高さ・大きさ・自転)を反映する
+	body_.SetHoverHeight(appearance_.bodyHover);
+	body_.SetVisualScale(appearance_.bodyScale);
+	body_.SetSpin(appearance_.bodySpin);
+	for (int i = 0; i < kCoreCount; ++i) {
+		cores_[i].part.SetHoverHeight(appearance_.coreHover[i]);
+		cores_[i].part.SetVisualScale(appearance_.coreScale[i]);
+	}
+
 	body_.Update();
 	for (Core &core : cores_) {
 		core.part.Update();
 	}
 
-	// 輪は、浮かせた本体の中心(立方体の位置)を囲んで回る
-	rings_.Update({ position_.x, position_.y + kBodyHoverHeight, position_.z }, kBodyScale);
+	// 輪は、浮かせた本体の中心(立方体の位置)を囲んで回る(高さは本体の見た目と同じ)
+	rings_.Update(
+		{ position_.x, position_.y + appearance_.bodyHover, position_.z },
+		kBodyScale,
+		appearance_.ringScale,
+		appearance_.ringSpeed);
 }
 
 int Boss::GetAliveCoreCount() const {
