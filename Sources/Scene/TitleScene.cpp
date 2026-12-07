@@ -1,6 +1,11 @@
 #include "TitleScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Math/Easing.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
 
 using namespace KamataEngine;
 
@@ -30,40 +35,30 @@ void TitleScene::InitializeObjects() {
     skydome_->Initialize(model);
 }
 
-// スプライト初期化
 void TitleScene::InitializeSprites() {
     AssetManager *assetManager = AssetManager::GetInstance();
 
-    // テクスチャ取得
-    uint32_t logoHandle =
-        assetManager->GetTextureHandle("images/titleLogo.png");
-
-    uint32_t menuHandle =
-        assetManager->GetTextureHandle("images/titleMenu.png");
-
-    uint32_t cursorHandle =
-        assetManager->GetTextureHandle("images/cursor.png");
+    // テクスチャ
+    uint32_t logoHandle = assetManager->GetTextureHandle("images/titleLogo.png");
+    uint32_t menuHandle = assetManager->GetTextureHandle("images/titleMenu.png");
+    uint32_t cursorHandle = assetManager->GetTextureHandle("images/cursor.png");
 
     // タイトルロゴ
-    titleLogo_ = std::unique_ptr<Sprite>(
-        Sprite::Create(logoHandle, { 405.0f, 150.0f })
-    );
-
-    titleLogo_->SetSize({ 470.0f, 93.0f });
+    titleLogo_ = std::unique_ptr<Sprite>(Sprite::Create(logoHandle, { 405.0f, kLogoBaseY }));
+    titleLogo_->SetSize({ 470.0f, 178.0f });
 
     // メニュー
-    titleMenu_ = std::unique_ptr<Sprite>(
-        Sprite::Create(menuHandle, { kMenuX, kMenuY })
-    );
-
+    titleMenu_ = std::unique_ptr<Sprite>(Sprite::Create(menuHandle, { kMenuX, kMenuY }));
     titleMenu_->SetSize({ 162.0f, 181.0f });
 
     // カーソル
-    cursor_ = std::unique_ptr<Sprite>(
-        Sprite::Create(cursorHandle, { kCursorX, kStartCursorY })
-    );
+    cursor_ = std::unique_ptr<Sprite>(Sprite::Create(cursorHandle, { kCursorX, kStartCursorY }));
+    cursor_->SetSize({ 66.0f, 76.0f });
 
-    cursor_->SetSize({ 33.0f, 38.0f });
+    // カーソルの初期状態
+    cursorY_ = kStartCursorY;
+    cursorStartY_ = kStartCursorY;
+    cursorEndY_ = kStartCursorY;
 }
 
 // 更新
@@ -77,7 +72,8 @@ void TitleScene::Update() {
     // メニュー操作
     HandleInput();
 
-    // カーソル位置更新
+    // タイトルロゴ・カーソル
+    UpdateTitleLogo();
     UpdateCursor();
 }
 
@@ -86,15 +82,14 @@ void TitleScene::HandleInput() {
     Input *input = Input::GetInstance();
 
     // 上下キーで選択
-    if (input->TriggerKey(DIK_UP) ||
-        input->TriggerKey(DIK_DOWN) ||
-        input->TriggerKey(DIK_W) ||
-        input->TriggerKey(DIK_S)) {
+    if (input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_DOWN) ||
+        input->TriggerKey(DIK_W) || input->TriggerKey(DIK_S)) {
 
         selectedItem_ =
-            selectedItem_ == MenuItem::kStart
-            ? MenuItem::kExit
-            : MenuItem::kStart;
+            selectedItem_ == MenuItem::kStart ? MenuItem::kExit : MenuItem::kStart;
+
+        // カーソル移動開始
+        StartCursorMove();
     }
 
     // 決定
@@ -113,15 +108,49 @@ void TitleScene::HandleInput() {
     }
 }
 
-// カーソル位置更新
-void TitleScene::UpdateCursor() {
-    float cursorY = kStartCursorY;
+// タイトルロゴ更新
+void TitleScene::UpdateTitleLogo() {
+    animationTime_ += 1.0f / 60.0f;
 
-    if (selectedItem_ == MenuItem::kExit) {
-        cursorY = kExitCursorY;
+    // 上下移動
+    float offsetY = std::sin(animationTime_
+        * (2.0f * std::numbers::pi_v<float> / kLogoPeriod)
+    ) * kLogoAmplitude;
+
+    // 位置更新
+    titleLogo_->SetPosition({ 405.0f, kLogoBaseY + offsetY });
+}
+
+// カーソルの動き初期化
+void TitleScene::StartCursorMove() {
+    // 現在位置を開始地点にする
+    cursorStartY_ = cursorY_;
+
+    // 選択項目から移動先を決定
+    if (selectedItem_ == MenuItem::kStart) {
+        cursorEndY_ = kStartCursorY;
+    } else {
+        cursorEndY_ = kExitCursorY;
     }
 
-    cursor_->SetPosition({ kCursorX, cursorY });
+    // 移動時間をリセット
+    cursorMoveTime_ = 0.0f;
+}
+
+// カーソル更新
+void TitleScene::UpdateCursor() {
+    cursorMoveTime_ += 1.0f / 60.0f;
+
+    // 補間
+    float t = cursorMoveTime_ / kCursorMoveDuration;
+    t = std::clamp(t, 0.0f, 1.0f);
+
+    // Easing
+    cursorY_ = Easing::Interpolate<float>(
+        EasingMode::EaseOutCubic, t, cursorStartY_, cursorEndY_);
+
+    // 位置更新
+    cursor_->SetPosition({ kCursorX, cursorY_ });
 }
 
 // 描画

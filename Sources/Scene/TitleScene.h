@@ -31,7 +31,10 @@ private:
     // メニュー操作
     void HandleInput();
 
-    // カーソル位置更新
+    // タイトルロゴ
+    void UpdateTitleLogo();
+    // カーソル
+    void StartCursorMove();
     void UpdateCursor();
 
 private:
@@ -54,7 +57,22 @@ private:
     static constexpr float kMenuY = 400.0f;
 
     // カーソルの座標
-    static constexpr float kCursorX = 515.0f;
-    static constexpr float kStartCursorY = 409.0f;
-    static constexpr float kExitCursorY = 530.0f;
+    static constexpr float kCursorX = 500.0f;
+    static constexpr float kStartCursorY = 410.0f;
+    static constexpr float kExitCursorY = 500.0f;
+
+    // ロゴアニメーション
+    float animationTime_ = 0.0f;
+    static constexpr float kLogoAmplitude = 8.0f;
+    static constexpr float kLogoPeriod = 2.0f;
+    static constexpr float kLogoBaseY = 150.0f;
+
+    // カーソルアニメーション
+    float cursorY_ = kStartCursorY;
+    float cursorStartY_ = kStartCursorY;
+    float cursorEndY_ = kStartCursorY;
+
+    float cursorMoveTime_ = 0.0f;
+
+    static constexpr float kCursorMoveDuration = 0.2f;
 };

@@ -13,6 +13,7 @@ private:
     friend class MoveCommand;
     friend class FireCommand;
     friend class LockFacingCommand;
+    friend class SwitchTargetCommand;
 
 public:
     Player() = default;
@@ -100,6 +101,17 @@ public:
     }
 
 #pragma endregion
+    
+#pragma region 視点固定対象
+
+    // Commandからの対象切り替え要求を取得する
+    int ConsumeTargetSwitchDirection() {
+        const int direction = targetSwitchDirection_;
+        targetSwitchDirection_ = 0;
+        return direction;
+    }
+
+#pragma endregion
 
 private:
     // 移動
@@ -110,6 +122,9 @@ private:
 
     // 弾の更新・削除
     void UpdateBullets();
+
+    // 対象切り替え要求
+    void RequestTargetSwitch(int direction);
 
 private:
     // ワールド変換データ
@@ -195,6 +210,13 @@ private:
 
     // 入力管理
     InputManager inputManager_;
+
+#pragma endregion
+
+#pragma region 視点固定関連
+
+    // 対象切り替え方向
+    int targetSwitchDirection_ = 0;
 
 #pragma endregion
 };

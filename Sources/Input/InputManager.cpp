@@ -5,6 +5,7 @@
 #include "Command/Player/MoveCommand.h"
 #include "Command/Player/FireCommand.h"
 #include "Command/Player/LockFacingCommand.h"
+#include "Command/Player/SwitchTargetCommand.h"
 
 #include "KamataEngine.h"
 
@@ -51,4 +52,20 @@ void InputManager::Update(Player &player) {
 
     FireCommand fireCommand(isFirePressed);
     fireCommand.Execute(player);
+
+    // ターゲット切り替え
+    int cycleDirection = 0;
+
+    if (input->TriggerKey(DIK_E)) {
+        cycleDirection += 1;
+    }
+
+    if (input->TriggerKey(DIK_Q)) {
+        cycleDirection -= 1;
+    }
+
+    if (cycleDirection != 0) {
+        SwitchTargetCommand switchCommand(cycleDirection);
+        switchCommand.Execute(player);
+    }
 }
