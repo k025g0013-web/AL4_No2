@@ -54,6 +54,14 @@ public:
         const KamataEngine::Vector3 &rotation
     );
 
+    // ---- シェイク ----
+    // カメラを揺らす(被弾などの演出用)。追従の計算には影響せず、見た目だけが揺れる。
+    //   positionAmplitude : 位置の揺れの大きさ(ワールド距離)
+    //   rotationAmplitude : 傾き・見下ろし角の揺れの大きさ(ラジアン)
+    //   frames            : 揺れる長さ(フレーム)。時間とともに弱まる
+    // 揺れている最中に呼ぶと、強いほうの揺れで、最初からやり直す。
+    void Shake(float positionAmplitude, float rotationAmplitude, int frames);
+
     // ---- ロックオン ----
     // 対象の位置を渡す(ロックオン中は、毎フレーム渡し直す)
     void SetLockOnTarget(const KamataEngine::Vector3 &targetPosition) {
@@ -104,6 +112,9 @@ private:
     // 注視点からカメラ位置を求めて反映する
     void ApplyFocus();
 
+    // 現在のシェイクによる、カメラ位置・向きのずれを求める
+    void CalcShake(KamataEngine::Vector3 &position, KamataEngine::Vector3 &rotation) const;
+
 private:
     KamataEngine::Camera camera_{};
     Player *target_ = nullptr;
@@ -134,6 +145,12 @@ private:
     // ロック中、焦点をプレイヤーから対象の方へずらす割合と、その最大距離
     static constexpr float kLockOnFocusBias = 0.35f;
     static constexpr float kLockOnMaxShift = 10.0f;
+
+    // シェイク
+    float shakePositionAmplitude_ = 0.0f;
+    float shakeRotationAmplitude_ = 0.0f;
+    int shakeDuration_ = 0;
+    int shakeTimer_ = 0; // 残りフレーム
 
     // 注視点(地面上の点、Yは0)
     KamataEngine::Vector3 focus_{};

@@ -39,7 +39,56 @@ void GameNormalCamera::SetPose(
     camera_.UpdateMatrix();
 }
 
+void GameNormalCamera::Shake(float positionAmplitude, float rotationAmplitude, int frames) {
+    if (frames <= 0) {
+        return;
+    }
+
+    // 揺れている最中なら、いまの揺れの残りの強さと比べて、強いほうを採用する
+    float currentStrength = 0.0f;
+    if (shakeTimer_ > 0 && shakeDuration_ > 0) {
+        const float u = static_cast<float>(shakeTimer_) / static_cast<float>(shakeDuration_);
+        currentStrength = u * u;
+    }
+    shakePositionAmplitude_ = (std::max)(positionAmplitude, shakePositionAmplitude_ * currentStrength);
+    shakeRotationAmplitude_ = (std::max)(rotationAmplitude, shakeRotationAmplitude_ * currentStrength);
+
+    shakeDuration_ = frames;
+    shakeTimer_ = frames;
+}
+
+void GameNormalCamera::CalcShake(Vector3 &position, Vector3 &rotation) const {
+    position = {};
+    rotation = {};
+    if (shakeTimer_ <= 0 || shakeDuration_ <= 0) {
+        return;
+    }
+
+    // 最初が最大で、2乗で弱まる
+    const float u = static_cast<float>(shakeTimer_) / static_cast<float>(shakeDuration_);
+    const float strength = u * u;
+
+    // 残りフレームを位相に使う。軸ごとに速さと位相をずらして、規則的な往復に見えないようにする
+    const float t = static_cast<float>(shakeTimer_);
+    const float x = std::sin(t * 2.3f);
+    const float y = std::sin(t * 1.9f + 1.3f);
+    const float z = std::sin(t * 1.5f + 2.7f);
+
+    const float pos = shakePositionAmplitude_ * strength;
+    position = { pos * x, pos * 0.7f * y, pos * z };
+
+    // 向き(Y軸)は揺らさない(プレイヤーの移動方向がカメラの向きで決まるため)。
+    // 見下ろし角と傾きだけを揺らす
+    const float rot = shakeRotationAmplitude_ * strength;
+    rotation = { rot * y, 0.0f, rot * 0.5f * z };
+}
+
 void GameNormalCamera::Update() {
+    // シェイクの時間は、ターゲットの有無に関係なく進める
+    if (shakeTimer_ > 0) {
+        --shakeTimer_;
+    }
+
     if (target_ == nullptr) {
         return;
     }
@@ -189,11 +238,19 @@ void GameNormalCamera::ApplyFocus() {
     // 向いている水平方向は (sin yaw, 0, cos yaw)。カメラはその後ろ側の上空に置く
     const float back = CalcBackDistance();
 
-    camera_.rotation_ = { pitch_, yaw_, 0.0f };
+    Vector3 shakePosition;
+    Vector3 shakeRotation;
+    CalcShake(shakePosition, shakeRotation);
+
+    camera_.rotation_ = {
+        pitch_ + shakeRotation.x,
+        yaw_ + shakeRotation.y,
+        shakeRotation.z
+    };
     camera_.translation_ = {
-        focus_.x - std::sin(yaw_) * back,
-        height_,
-        focus_.z - std::cos(yaw_) * back
+        focus_.x - std::sin(yaw_) * back + shakePosition.x,
+        height_ + shakePosition.y,
+        focus_.z - std::cos(yaw_) * back + shakePosition.z
     };
 
     camera_.UpdateMatrix();

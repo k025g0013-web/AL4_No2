@@ -1,6 +1,6 @@
 #include "TutorialState.h"
 
-#include "Scene/GameScene.h"
+#include "../GameScene.h"
 #include "Asset/AssetManager.h"
 #include "Camera/GameCameraManager.h"
 #include "Objects/Boss/Boss.h"
@@ -11,6 +11,21 @@
 #include <cmath>
 
 using namespace KamataEngine;
+
+namespace {
+    // ---- チュートリアル表示のレイアウト(画面 1280x720、左上基準)----
+    // 元のデザイン(説明画像 620x246、チェックマーク 34px・行間 49.2px)を、そのままの比率で
+    // kScale 倍に縮め、画面の左上の隅に寄せる。位置・大きさはここだけで調整できる。
+    constexpr float kScale = 0.55f;
+    constexpr Vector2 kOrigin{ 20.0f, 20.0f }; // チェックマークの左上(ブロック全体の左上)
+
+    // 元のデザインでの、ブロックの左上(チェックマークの左端)からの相対位置
+    constexpr float kTextOffsetX = 46.0f; // 説明画像の左端
+    constexpr float kTextOffsetY = -8.0f; // 説明画像の上端(1行目のチェックマークより少し上)
+    constexpr Vector2 kTextSize{ 620.0f, 246.0f };
+    constexpr float kMarkSize = 34.0f;
+    constexpr float kRowGap = 49.2f;
+} // namespace
 
 void TutorialState::Initialize(GameScene &scene) {
     step_ = Step::kMove;
@@ -28,15 +43,17 @@ void TutorialState::Initialize(GameScene &scene) {
 
     // チュートリアル説明画像
     tutorialText_.reset(
-        Sprite::Create(textHandle, { 118.0f, 116.0f })
-    );
+        Sprite::Create(textHandle, {
+            kOrigin.x + kTextOffsetX * kScale,
+            kOrigin.y + kTextOffsetY * kScale })
+            );
 
-    tutorialText_->SetSize({ 620.0f, 246.0f });
+    tutorialText_->SetSize({ kTextSize.x * kScale, kTextSize.y * kScale });
 
     // チェックマーク
-    constexpr float markSize = 34.0f;
-    constexpr float firstY = 124.0f;
-    constexpr float rowGap = 49.2f;
+    const float markSize = kMarkSize * kScale;
+    const float firstY = kOrigin.y;
+    const float rowGap = kRowGap * kScale;
 
     constexpr Vector2 textureSize{ 128.0f, 128.0f };
 
@@ -45,16 +62,16 @@ void TutorialState::Initialize(GameScene &scene) {
 
         for (int state = 0; state < 3; ++state) {
             // テクスチャの切り出し位置
-            const Vector2 textureLeftTop{128.0f * static_cast<float>(state), 0.0f};
+            const Vector2 textureLeftTop{ 128.0f * static_cast<float>(state), 0.0f };
 
             // スプライト生成
-            checkMarks_[i][state].reset(Sprite::Create(checkHandle, { 72.0f, y }));
+            checkMarks_[i][state].reset(Sprite::Create(checkHandle, { kOrigin.x, y }));
 
             // テクスチャ範囲設定
             checkMarks_[i][state]->SetTextureRect(textureLeftTop, textureSize);
 
             // 表示サイズ
-            checkMarks_[i][state]->SetSize({markSize, markSize});
+            checkMarks_[i][state]->SetSize({ markSize, markSize });
         }
     }
 

@@ -10,7 +10,5 @@ void BattleState::Update(GameScene &scene) {
 }
 
 void BattleState::Draw(GameScene &scene) {
-    if (scene.battleBannerTimer_ > 0) {
-        scene.DrawBattleBanner();
-    }
+    (void)scene;
 }

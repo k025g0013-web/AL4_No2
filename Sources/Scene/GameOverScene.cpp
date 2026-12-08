@@ -1,6 +1,9 @@
 #include "GameOverScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Math/Easing.h"
+
+#include <algorithm>
 
 #include <cmath>
 #include <numbers>
@@ -44,14 +47,28 @@ void GameOverScene::InitializeSprites() {
     );
 
     gameOverText_->SetSize({ 280.0f, 178.0f });
+
+    // メニュー(リトライ / タイトル)
+    uint32_t menuHandle = assetManager->GetTextureHandle("images/gameOverMenu.png");
+    menu_ = std::unique_ptr<Sprite>(Sprite::Create(menuHandle, { kMenuX, kMenuY }));
+    menu_->SetSize({ kMenuWidth, kMenuHeight });
+
+    // カーソル
+    uint32_t cursorHandle = assetManager->GetTextureHandle("images/cursor.png");
+    cursor_ = std::unique_ptr<Sprite>(Sprite::Create(cursorHandle, { kCursorX, CursorTargetY(MenuItem::kRetry) }));
+    cursor_->SetSize({ 66.0f, 76.0f });
+
+    // 初期状態:リトライを選んでいる
+    selectedItem_ = MenuItem::kRetry;
+    inputLockTimer_ = kInputLockFrames;
+    cursorY_ = cursorStartY_ = cursorEndY_ = CursorTargetY(MenuItem::kRetry);
+    cursorMoveTime_ = kCursorMoveDuration;
 }
 
 // 更新
 void GameOverScene::Update() {
-    // スペースキーでタイトルへ
-    if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
-        RequestSceneChange(SceneType::kTitle);
-    }
+    // メニュー操作
+    HandleInput();
 
     // カメラ更新
     cameraManager_->Update();
@@ -59,8 +76,61 @@ void GameOverScene::Update() {
     // スカイドーム更新
     skydome_->Update();
 
-    // テキスト更新
+    // テキスト・カーソル更新
     UpdateText();
+    UpdateCursor();
+}
+
+// メニュー操作
+void GameOverScene::HandleInput() {
+    if (inputLockTimer_ > 0) {
+        --inputLockTimer_;
+        return;
+    }
+
+    Input *input = Input::GetInstance();
+
+    // 上下キーで選択(項目は2つなので、切り替え)
+    if (input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_DOWN) ||
+        input->TriggerKey(DIK_W) || input->TriggerKey(DIK_S)) {
+
+        selectedItem_ =
+            selectedItem_ == MenuItem::kRetry ? MenuItem::kTitle : MenuItem::kRetry;
+
+        StartCursorMove();
+    }
+
+    // 決定
+    if (input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE)) {
+        switch (selectedItem_) {
+        case MenuItem::kRetry:
+            RequestSceneChange(SceneType::kGame);
+            break;
+
+        case MenuItem::kTitle:
+            RequestSceneChange(SceneType::kTitle);
+            break;
+        }
+    }
+}
+
+// カーソルの動き初期化
+void GameOverScene::StartCursorMove() {
+    cursorStartY_ = cursorY_;
+    cursorEndY_ = CursorTargetY(selectedItem_);
+    cursorMoveTime_ = 0.0f;
+}
+
+// カーソル更新
+void GameOverScene::UpdateCursor() {
+    cursorMoveTime_ += 1.0f / 60.0f;
+
+    float t = std::clamp(cursorMoveTime_ / kCursorMoveDuration, 0.0f, 1.0f);
+
+    cursorY_ = Easing::Interpolate<float>(
+        EasingMode::EaseOutCubic, t, cursorStartY_, cursorEndY_);
+
+    cursor_->SetPosition({ kCursorX, cursorY_ });
 }
 
 // テキストアニメーション
@@ -91,6 +161,8 @@ void GameOverScene::Draw() {
     Sprite::PreDraw();
 
     gameOverText_->Draw();
+    menu_->Draw();
+    cursor_->Draw();
 
     Sprite::PostDraw();
 }

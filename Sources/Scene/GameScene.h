@@ -3,6 +3,8 @@
 #include "IScene.h"
 
 #include "BossIntroduction.h"
+#include "HpBar.h"
+#include "PauseMenu.h"
 #include "GameState/IGameState.h"
 #include "Objects/Boss/BossPart.h"
 
@@ -40,8 +42,7 @@ private:
 
     void ChangeGameState(IGameState::GameStateType nextState);
 
-    void BeginBossIntroduction();
-    bool UpdateBossIntroduction();
+    void BeginBossIntroduction(BossIntroduction &introduction);
     void BeginBattle();
     void UpdateBattle();
 
@@ -49,15 +50,15 @@ private:
     void UpdateTrainingTargets(float visualScale);
     int CheckTutorialHits();
     void UpdateOverlaySprites();
-    void DrawIntroductionUI();
-    void DrawBattleBanner();
+    void UpdateHpBars();
+    void UpdateDamageShake();
+    void DrawIntroductionUI(const BossIntroduction::State &state);
     void UpdateLockOn(int cycleDirection, bool useTrainingTargets);
     void CheckCollisions();
     void CheckGameResult();
 
 private:
     std::unique_ptr<IGameState> currentState_;
-    BossIntroduction introduction_;
 
     static constexpr int kTrainingTargetCount = 2;
     std::array<BossPart, kTrainingTargetCount> trainingTargets_;
@@ -66,9 +67,22 @@ private:
     std::unique_ptr<KamataEngine::Sprite> letterboxBottom_;
     std::unique_ptr<KamataEngine::Sprite> flashOverlay_;
 
+    std::unique_ptr<KamataEngine::Sprite> bossNameText_;
+    std::unique_ptr<KamataEngine::Sprite> skipHint_;
+
+    // ポーズ画面(再開 / リトライ / タイトル)
+    PauseMenu pauseMenu_;
+
+    // 体力バー(戦闘中だけ表示する)
+    HpBar bossHpBar_;   // 画面上部の赤いバー = ボスの体力
+    HpBar leftHandHpBar_;  // ボスの体力の下、左半分 = 左手の体力
+    HpBar rightHandHpBar_; // ボスの体力の下、右半分 = 右手の体力
+    HpBar playerHpBar_; // 画面左下の青いバー = プレイヤーの体力
+    bool showHpBars_ = false;
+    int lastPlayerHP_ = 0; // 前のフレームのプレイヤーのHP(減ったら被弾)
+
     float letterboxRatio_ = 0.0f;
     float flashAlpha_ = 0.0f;
-    int battleBannerTimer_ = 0;
 
     std::unique_ptr<GameCameraManager> cameraManager_;
     std::unique_ptr<Stage> stage_;

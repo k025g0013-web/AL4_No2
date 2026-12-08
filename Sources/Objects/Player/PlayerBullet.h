@@ -41,7 +41,7 @@ private:
 	KamataEngine::Vector3 velocity_{};
 
 	// 当たり判定の半径
-	static constexpr float kRadius = 0.5f;
+	static constexpr float kRadius = 0.2f;
 
 	// 寿命
 	static constexpr int kLifeTime = 120;

@@ -56,9 +56,6 @@
     <ClCompile Include="Sources\Objects\Player\LockOn.cpp">
       <Filter>Sources\Objects\Player</Filter>
     </ClCompile>
-    <ClCompile Include="Sources\Objects\Boss\BossRings.cpp">
-      <Filter>Sources\Objects\Boss</Filter>
-    </ClCompile>
     <ClCompile Include="Sources\Command\Player\MoveCommand.cpp">
       <Filter>Sources\Command\Player</Filter>
     </ClCompile>
@@ -91,6 +88,15 @@
     </ClCompile>
     <ClCompile Include="Sources\Scene\GameState\TutorialState.cpp">
       <Filter>Sources\Scene\GameState</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\BossCore.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\BossBody.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Objects\Boss\BossHand.cpp">
+      <Filter>Sources\Objects\Boss</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -210,9 +216,6 @@
     <ClInclude Include="Sources\Objects\Player\LockOn.h">
       <Filter>Sources\Objects\Player</Filter>
     </ClInclude>
-    <ClInclude Include="Sources\Objects\Boss\BossRings.h">
-      <Filter>Sources\Objects\Boss</Filter>
-    </ClInclude>
     <ClInclude Include="Sources\Command\ICommand.h">
       <Filter>Sources\Command</Filter>
     </ClInclude>
@@ -251,6 +254,24 @@
     </ClInclude>
     <ClInclude Include="Sources\Scene\GameState\TutorialState.h">
       <Filter>Sources\Scene\GameState</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\HpBar.h">
+      <Filter>Sources\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossCore.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossBody.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossAppearance.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Objects\Boss\BossHand.h">
+      <Filter>Sources\Objects\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="Sources\Scene\PauseMenu.h">
+      <Filter>Sources\Scene</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
