@@ -1,8 +1,7 @@
-#pragma once
+﻿#pragma once
 
 #include "KamataEngine.h"
 #include "PlayerBullet.h"
-#include "Input/InputManager.h"
 
 #include <list>
 #include <memory>
@@ -182,7 +181,7 @@ private:
 #pragma region 体力・無敵時間関連
 
     // 体力・無敵時間の設定
-    static constexpr int kMaxHP = 10;
+    static constexpr int kMaxHP = 15;
     static constexpr int kInvincibleFrames = 120;
     static constexpr float kHitRadius = 0.5f;
 
@@ -213,8 +212,6 @@ private:
     // 入力を受け付けるか
     bool inputEnabled_ = true;
 
-    // 入力管理
-    InputManager inputManager_;
 
 #pragma endregion
 

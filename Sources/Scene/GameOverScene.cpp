@@ -1,6 +1,7 @@
-#include "GameOverScene.h"
+﻿#include "GameOverScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Input/InputManager.h"
 #include "Math/Easing.h"
 #include "Audio/SeManager.h"
 #include "Audio/BgmManager.h"
@@ -70,6 +71,7 @@ void GameOverScene::InitializeSprites() {
 
 // 更新
 void GameOverScene::Update() {
+    InputManager::GetInstance().UpdateFrame();
     // メニュー操作
     HandleInput();
 
@@ -91,12 +93,10 @@ void GameOverScene::HandleInput() {
         return;
     }
 
-    Input *input = Input::GetInstance();
+    InputManager& controls = InputManager::GetInstance();
 
-    // 上下キーで選択(項目は2つなので、切り替え)
-    if (input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_DOWN) ||
-        input->TriggerKey(DIK_W) || input->TriggerKey(DIK_S)) {
-
+    // 上下キー / 十字キー / 左スティックで選択
+    if (controls.GetMenuVerticalDirection() != 0) {
         selectedItem_ =
             selectedItem_ == MenuItem::kRetry ? MenuItem::kTitle : MenuItem::kRetry;
 
@@ -105,14 +105,13 @@ void GameOverScene::HandleInput() {
     }
 
     // 決定
-    if (input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE)) {
+    if (controls.IsConfirmTriggered()) {
         SeManager::Play(Se::kMenuDecide);
 
         switch (selectedItem_) {
         case MenuItem::kRetry:
             RequestSceneChange(SceneType::kGame);
             break;
-
         case MenuItem::kTitle:
             RequestSceneChange(SceneType::kTitle);
             break;

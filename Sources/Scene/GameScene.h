@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "KamataEngine.h"
 #include "IScene.h"
 
@@ -69,6 +69,7 @@ private:
 
     std::unique_ptr<KamataEngine::Sprite> bossNameText_;
     std::unique_ptr<KamataEngine::Sprite> skipHint_;
+    std::unique_ptr<KamataEngine::Sprite> skipHintGamePad_;
 
     // ポーズ画面(再開 / リトライ / タイトル)
     PauseMenu pauseMenu_;

@@ -66,6 +66,7 @@ private:
     static constexpr float kLogoAmplitude = 8.0f;
     static constexpr float kLogoPeriod = 2.0f;
     static constexpr float kLogoBaseY = 150.0f;
+    static constexpr float kLogoX = 139.0f; // ロゴのX。生成時と毎フレームの更新で、同じ値を使う
 
     // カーソルアニメーション
     float cursorY_ = kStartCursorY;

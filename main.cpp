@@ -14,7 +14,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 	ImGuiManager* imguiManager = ImGuiManager::GetInstance(); // ImGuiManager
 
 	// エンジンの初期化
-	KamataEngine::Initialize(L"LE2B_16_ツカモトキズナ_VSネヴァルディス");
+	KamataEngine::Initialize(L"LE2B_16_ツカモト_キズナ_VSネヴァルディス");
 
 	// SceneManager生成/初期化
 	SceneManager* sceneManager = new SceneManager();

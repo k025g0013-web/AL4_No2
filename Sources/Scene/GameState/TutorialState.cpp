@@ -1,4 +1,4 @@
-#include "TutorialState.h"
+﻿#include "TutorialState.h"
 
 #include "../GameScene.h"
 #include "Asset/AssetManager.h"
@@ -7,6 +7,7 @@
 #include "Objects/Player/LockOn.h"
 #include "Objects/Player/Player.h"
 #include "Audio/SeManager.h"
+#include "Input/InputManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,7 +32,8 @@ namespace {
 // 表示するスプライトは GameScene の skipHint_(登場演出と同じもの。画像は 136x37)
 constexpr float kScreenWidth = 1280.0f;
 constexpr float kScreenHeight = 720.0f;
-constexpr Vector2 kSkipHintSize{ 136.0f, 37.0f };
+constexpr Vector2 kSkipHintSize{ 136.0f, 37.0f }; // キーボード用
+constexpr Vector2 kSkipHintGamePadSize{ 88.0f, 37.0f }; // Xbox用画像の実寸
 constexpr float kSkipHintMargin = 28.0f; // 画面の右端・下端からの余白
 constexpr float kSkipHintAlpha = 0.8f;
 } // namespace
@@ -48,6 +50,7 @@ void TutorialState::Initialize(GameScene &scene) {
     AssetManager *assets = AssetManager::GetInstance();
 
     const uint32_t textHandle = assets->GetTextureHandle("images/TutorialText.png");
+    const uint32_t gamePadTextHandle = assets->GetTextureHandle("images/TutorialTextPad.png");
     const uint32_t checkHandle = assets->GetTextureHandle("images/CheckMark.png");
 
     // チュートリアル説明画像
@@ -58,6 +61,10 @@ void TutorialState::Initialize(GameScene &scene) {
             );
 
     tutorialText_->SetSize({ kTextSize.x * kScale, kTextSize.y * kScale });
+    tutorialTextGamePad_.reset(Sprite::Create(gamePadTextHandle, {
+        kOrigin.x + kTextOffsetX * kScale,
+        kOrigin.y + kTextOffsetY * kScale }));
+    tutorialTextGamePad_->SetSize({ kTextSize.x * kScale, kTextSize.y * kScale });
 
     // チェックマーク
     const float markSize = kMarkSize * kScale;
@@ -139,7 +146,8 @@ void TutorialState::Update(GameScene &scene) {
             }
             break;
         case Step::kStrafe:
-            if (input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT)) {
+            if (input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT) ||
+                InputManager::GetInstance().IsRightTriggerPressed()) {
                 amount_ += moved;
             }
             break;
@@ -156,7 +164,7 @@ void TutorialState::Update(GameScene &scene) {
     scene.cameraManager_->Update();
     scene.UpdateSkydome();
 
-    if (input->TriggerKey(DIK_RETURN) ||
+    if (InputManager::GetInstance().IsSkipTriggered() ||
         (step_ == Step::kFinished && finishedTimer_ >= kFinishedHoldFrames)) {
         RequestGameStateChange(GameStateType::kBossIntroduction);
     }
@@ -166,13 +174,24 @@ void TutorialState::Draw(GameScene &scene) {
     Sprite::PreDraw();
     DrawChecklist();
 
-    // スキップの案内(Enter で登場演出へ進めることを知らせる)
+    // スキップの案内。入力デバイスに応じて画像を切り替える。
     if (scene.skipHint_) {
+        // 両画像を右下基準でそろえる。幅が異なるため左端のX座標だけ個別に計算する。
+        const float hintY = kScreenHeight - kSkipHintSize.y - kSkipHintMargin;
         scene.skipHint_->SetPosition({
-            kScreenWidth - kSkipHintSize.x - kSkipHintMargin,
-            kScreenHeight - kSkipHintSize.y - kSkipHintMargin });
+            kScreenWidth - kSkipHintSize.x - kSkipHintMargin, hintY });
         scene.skipHint_->SetColor({ 1.0f, 1.0f, 1.0f, kSkipHintAlpha });
-        scene.skipHint_->Draw();
+
+        if (scene.skipHintGamePad_) {
+            scene.skipHintGamePad_->SetPosition({
+                kScreenWidth - kSkipHintGamePadSize.x - kSkipHintMargin, hintY });
+            scene.skipHintGamePad_->SetColor({ 1.0f, 1.0f, 1.0f, kSkipHintAlpha });
+        }
+
+        const bool gamePad = InputManager::GetInstance().GetLastUsedDevice() ==
+            InputManager::Device::GamePad;
+        if (gamePad && scene.skipHintGamePad_) scene.skipHintGamePad_->Draw();
+        else scene.skipHint_->Draw();
     }
 
     Sprite::PostDraw();
@@ -234,9 +253,10 @@ float TutorialState::GetProgress() const {
 }
 
 void TutorialState::DrawChecklist() {
-    if (tutorialText_) {
-        tutorialText_->Draw();
-    }
+    const bool gamePad = InputManager::GetInstance().GetLastUsedDevice() ==
+        InputManager::Device::GamePad;
+    if (gamePad && tutorialTextGamePad_) tutorialTextGamePad_->Draw();
+    else if (tutorialText_) tutorialText_->Draw();
 
     // チェックマークは、現在の状態に対応する画像を表示する。
     // Sprite のテクスチャ切り出しは Initialize 時に作成する。
