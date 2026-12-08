@@ -1,10 +1,12 @@
-#include "GameScene.h"
+﻿#include "GameScene.h"
 
 #include "GameState/TutorialState.h"
 #include "GameState/BossIntroductionState.h"
 #include "GameState/BattleState.h"
 
 #include "Asset/AssetManager.h"
+#include "Input/InputManager.h"
+#include "Input/InputManager.h"
 #include "Audio/SeManager.h"
 #include "Audio/BgmManager.h"
 #include "Camera/GameCameraManager.h"
@@ -33,7 +35,8 @@ namespace {
     constexpr float kLetterboxHeight = 84.0f; // 上下の黒帯の高さ
 
     // ---- 登場演出・戦闘開始の文字(Resources/images のテクスチャ。表示サイズは画像の実寸)----
-    const Vector2 kSkipHintSize = { 136.0f, 37.0f };   // skipHint.png
+    const Vector2 kSkipHintSize = { 136.0f, 37.0f };   // キーボード用
+    const Vector2 kSkipHintGamePadSize = { 88.0f, 37.0f }; // skipHintPad.webp の実寸
     const Vector2 kBossNameSize = { 847.0f, 178.0f };  // bossName.png
     constexpr float kBossNameScale = 0.7f;                 // 名前の表示倍率(帯の高さに収める)
 
@@ -117,6 +120,7 @@ void GameScene::Initialize() {
 }
 
 void GameScene::Update() {
+    InputManager::GetInstance().UpdateFrame();
     if (!currentState_) {
         return;
     }
@@ -142,7 +146,8 @@ void GameScene::Update() {
     // ESC / P でポーズ(勝敗が決まって、画面を切り替える最中は開かない)
     if (!IsSceneChangeRequested()) {
         Input *input = Input::GetInstance();
-        if (input->TriggerKey(DIK_ESCAPE) || input->TriggerKey(DIK_P)) {
+        if (input->TriggerKey(DIK_ESCAPE) || input->TriggerKey(DIK_P) ||
+            InputManager::GetInstance().IsMenuTriggered()) {
             pauseMenu_.Open();
             return;
         }
@@ -311,6 +316,7 @@ void GameScene::InitializeSprites() {
         };
 
     skipHint_ = createSprite("images/skipHint.png", kSkipHintSize);
+    skipHintGamePad_ = createSprite("images/skipHintPad.png", kSkipHintGamePadSize);
 
     bossNameText_ = createSprite(
         "images/bossName.png",
@@ -358,7 +364,8 @@ void GameScene::UpdateLockOn(int cycleDirection, bool useTrainingTargets) {
         candidates,
         player_->GetPosition(),
         camera.GetYaw(),
-        canOperate && input->TriggerKey(DIK_TAB),
+        canOperate && (input->TriggerKey(DIK_TAB) ||
+            InputManager::GetInstance().IsLeftTriggerTriggered()),
         canOperate ? cycleDirection : 0
     );
 
@@ -584,11 +591,24 @@ void GameScene::DrawIntroductionUI(const BossIntroduction::State &state) {
 
     // ---- スキップの案内(下の黒帯の中) ----
     if (state.skipHint > 0.01f) {
+        // どちらの画像も画面右端・黒帯中央を基準に配置する。
+        // 画像幅が異なるため左上座標は異なるが、右端と垂直中心は一致する。
+        const float hintY =
+            kScreenHeight - kLetterboxHeight * 0.5f - kSkipHintSize.y * 0.5f;
         skipHint_->SetPosition({
-            kScreenWidth - kSkipHintSize.x - 28.0f,
-            kScreenHeight - kLetterboxHeight * 0.5f - kSkipHintSize.y * 0.5f });
+            kScreenWidth - kSkipHintSize.x - 28.0f, hintY });
         skipHint_->SetColor({ 1.0f, 1.0f, 1.0f, 0.8f * Saturate(state.skipHint) });
-        skipHint_->Draw();
+
+        if (skipHintGamePad_) {
+            skipHintGamePad_->SetPosition({
+                kScreenWidth - kSkipHintGamePadSize.x - 28.0f, hintY });
+            skipHintGamePad_->SetColor({ 1.0f, 1.0f, 1.0f, 0.8f * Saturate(state.skipHint) });
+        }
+
+        const bool gamePad = InputManager::GetInstance().GetLastUsedDevice() ==
+            InputManager::Device::GamePad;
+        if (gamePad && skipHintGamePad_) skipHintGamePad_->Draw();
+        else skipHint_->Draw();
     }
 
     Sprite::PostDraw();

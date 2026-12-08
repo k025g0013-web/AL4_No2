@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "IGameState.h"
 #include "KamataEngine.h"
@@ -44,6 +44,7 @@ private:
     const void *switchBaseTarget_ = nullptr;
 
     std::unique_ptr<KamataEngine::Sprite> tutorialText_;
+    std::unique_ptr<KamataEngine::Sprite> tutorialTextGamePad_;
     std::array<std::array<std::unique_ptr<KamataEngine::Sprite>, 3>, kStepCount> checkMarks_;
 
     static constexpr float kMoveGoal = 15.0f;

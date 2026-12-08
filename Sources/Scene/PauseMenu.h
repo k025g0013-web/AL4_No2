@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "KamataEngine.h"
+#include "Input/InputManager.h"
 
 #include "Asset/AssetManager.h"
 #include "Audio/SeManager.h"
@@ -87,20 +88,17 @@ public:
         }
 
         KamataEngine::Input *input = KamataEngine::Input::GetInstance();
+        InputManager& controls = InputManager::GetInstance();
 
-        // ESC / P:ポーズを閉じて再開
-        if (input->TriggerKey(DIK_ESCAPE) || input->TriggerKey(DIK_P)) {
+        // ESC / P / B:ポーズを閉じて再開
+        if (input->TriggerKey(DIK_ESCAPE) || input->TriggerKey(DIK_P) ||
+            controls.IsGamePadButtonTriggered(XINPUT_GAMEPAD_B)) {
             Decide(Result::kResume);
             return;
         }
 
         // 上下で選択(端では反対側へ回る)
-        int move = 0;
-        if (input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_W)) {
-            move = -1;
-        } else if (input->TriggerKey(DIK_DOWN) || input->TriggerKey(DIK_S)) {
-            move = 1;
-        }
+        int move = controls.GetMenuVerticalDirection();
         if (move != 0) {
             selected_ = (selected_ + move + kItemCount) % kItemCount;
             SeManager::Play(Se::kMenuSelect);
@@ -112,7 +110,7 @@ public:
         }
 
         // 決定
-        if (input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE)) {
+        if (controls.IsConfirmTriggered()) {
             switch (selected_) {
             case 0:
                 Decide(Result::kResume);

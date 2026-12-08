@@ -1,7 +1,8 @@
-
+﻿
 #include "ClearScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Input/InputManager.h"
 #include "Audio/SeManager.h"
 #include "Audio/BgmManager.h"
 
@@ -52,8 +53,9 @@ void ClearScene::InitializeSprites() {
 
 // 更新
 void ClearScene::Update() {
+    InputManager::GetInstance().UpdateFrame();
     // スペースキーでタイトルへ
-    if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
+    if (InputManager::GetInstance().IsConfirmTriggered()) {
         SeManager::Play(Se::kMenuDecide);
         RequestSceneChange(SceneType::kTitle);
     }

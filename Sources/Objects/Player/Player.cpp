@@ -1,4 +1,5 @@
-#include "Player.h"
+﻿#include "Player.h"
+#include "Input/InputManager.h"
 #include "Math/Matrix.h"
 #include "Audio/SeManager.h"
 
@@ -66,7 +67,7 @@ void Player::Update() {
     }
 
     // Commandによる入力処理
-    inputManager_.Update(*this);
+    InputManager::GetInstance().ApplyPlayerInput(*this);
 
     // 弾の更新
     UpdateBullets();

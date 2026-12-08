@@ -1,10 +1,11 @@
-#include "BossIntroductionState.h"
+﻿#include "BossIntroductionState.h"
 
 #include "Objects/Player/Player.h"
 #include "Objects/Boss/Boss.h"
 #include "Camera/GameCameraManager.h"
 #include "Audio/SeManager.h"
 #include "Audio/BgmManager.h"
+#include "Input/InputManager.h"
 
 #include "KamataEngine.h"
 
@@ -19,14 +20,12 @@ void BossIntroductionState::Initialize(GameScene &scene) {
 
 
 void BossIntroductionState::Update(GameScene &scene) {
-    Input *input = Input::GetInstance();
-
     // プレイヤーの操作は止める
     scene.player_->SetInputEnabled(false);
     scene.player_->Update();
 
     // ENTER でスキップ
-    if (input->TriggerKey(DIK_RETURN)) {
+    if (InputManager::GetInstance().IsSkipTriggered()) {
         // 咆哮・衝撃音の途中でスキップしたら、止める
         SeManager::Stop(Se::kBossRoar);
         SeManager::Stop(Se::kImpact);

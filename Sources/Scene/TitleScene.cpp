@@ -1,6 +1,7 @@
-#include "TitleScene.h"
+﻿#include "TitleScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Input/InputManager.h"
 #include "Math/Easing.h"
 #include "Audio/SeManager.h"
 #include "Audio/BgmManager.h"
@@ -49,7 +50,9 @@ void TitleScene::InitializeSprites() {
     uint32_t cursorHandle = assetManager->GetTextureHandle("images/cursor.png");
 
     // タイトルロゴ
-    titleLogo_ = std::unique_ptr<Sprite>(Sprite::Create(logoHandle, { 405.0f, kLogoBaseY }));
+    // (シーンを切り替えるワイプの最中は Update が呼ばれないので、生成時の位置が、そのまま画面に出る。
+    //  毎フレームの更新と同じ X にしておく)
+    titleLogo_ = std::unique_ptr<Sprite>(Sprite::Create(logoHandle, { kLogoX, kLogoBaseY }));
     titleLogo_->SetSize({ 1002.0f, 178.0f });
 
     // メニュー
@@ -68,6 +71,7 @@ void TitleScene::InitializeSprites() {
 
 // 更新
 void TitleScene::Update() {
+    InputManager::GetInstance().UpdateFrame();
     // カメラ更新
     cameraManager_->Update();
 
@@ -84,24 +88,19 @@ void TitleScene::Update() {
 
 // メニュー操作
 void TitleScene::HandleInput() {
-    Input *input = Input::GetInstance();
+    InputManager& controls = InputManager::GetInstance();
 
-    // 上下キーで選択
-    if (input->TriggerKey(DIK_UP) || input->TriggerKey(DIK_DOWN) ||
-        input->TriggerKey(DIK_W) || input->TriggerKey(DIK_S)) {
-
+    // キーボードの上下キー / ゲームパッドの十字キー・左スティック
+    if (controls.GetMenuVerticalDirection() != 0) {
         selectedItem_ =
             selectedItem_ == MenuItem::kStart ? MenuItem::kExit : MenuItem::kStart;
 
         SeManager::Play(Se::kMenuSelect);
-
-        // カーソル移動開始
         StartCursorMove();
     }
 
-    // 決定
-    if (input->TriggerKey(DIK_RETURN) ||
-        input->TriggerKey(DIK_SPACE)) {
+    // Enter / Space / Xbox A で決定
+    if (controls.IsConfirmTriggered()) {
 
         SeManager::Play(Se::kMenuDecide);
 
@@ -127,7 +126,7 @@ void TitleScene::UpdateTitleLogo() {
     ) * kLogoAmplitude;
 
     // 位置更新
-    titleLogo_->SetPosition({ 139.0f, kLogoBaseY + offsetY });
+    titleLogo_->SetPosition({ kLogoX, kLogoBaseY + offsetY });
 }
 
 // カーソルの動き初期化
