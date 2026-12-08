@@ -191,9 +191,11 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClCompile Include="Sources\Input\InputManager.cpp" />
     <ClCompile Include="Sources\Math\Easing.cpp" />
     <ClCompile Include="Sources\Objects\Boss\Boss.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossBody.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossBullet.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossCore.cpp" />
+    <ClCompile Include="Sources\Objects\Boss\BossHand.cpp" />
     <ClCompile Include="Sources\Objects\Boss\BossPart.cpp" />
-    <ClCompile Include="Sources\Objects\Boss\BossRings.cpp" />
     <ClCompile Include="Sources\Objects\Boss\Laser.cpp" />
     <ClCompile Include="Sources\Objects\Player\LockOn.cpp" />
     <ClCompile Include="Sources\Objects\Player\Player.cpp" />
@@ -227,9 +229,12 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Math\Matrix.h" />
     <ClInclude Include="Sources\Math\Vector.h" />
     <ClInclude Include="Sources\Objects\Boss\Boss.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossAppearance.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossBody.h" />
     <ClInclude Include="Sources\Objects\Boss\BossBullet.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossCore.h" />
+    <ClInclude Include="Sources\Objects\Boss\BossHand.h" />
     <ClInclude Include="Sources\Objects\Boss\BossPart.h" />
-    <ClInclude Include="Sources\Objects\Boss\BossRings.h" />
     <ClInclude Include="Sources\Objects\Boss\Laser.h" />
     <ClInclude Include="Sources\Objects\Player\LockOn.h" />
     <ClInclude Include="Sources\Objects\Player\Player.h" />
@@ -244,7 +249,9 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
     <ClInclude Include="Sources\Scene\GameState\BossIntroductionState.h" />
     <ClInclude Include="Sources\Scene\GameState\IGameState.h" />
     <ClInclude Include="Sources\Scene\GameState\TutorialState.h" />
+    <ClInclude Include="Sources\Scene\HpBar.h" />
     <ClInclude Include="Sources\Scene\IScene.h" />
+    <ClInclude Include="Sources\Scene\PauseMenu.h" />
     <ClInclude Include="Sources\Scene\SceneManager.h" />
     <ClInclude Include="Sources\Scene\TitleScene.h" />
   </ItemGroup>

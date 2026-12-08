@@ -4,502 +4,561 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <iterator>
+#include <numbers>
+#include <utility>
 
 using namespace KamataEngine;
 
 namespace {
-constexpr float kPi = 3.14159265f;
-constexpr float kDegToRad = kPi / 180.0f;
-
-// ボスの配置と攻撃の表。ボスは動かないので、ここで決めた位置に固定される。
-//
-// 【三つ巴の配置】本体とコアを、ステージの中心を囲む円周上に、120度ずつ等間隔に置く。
-// 角度は 0度が +X(右)、90度が +Z(ステージの奥=プレイヤーの初期の向き)、反時計回り。
-//   本体   : 90度  (奥)
-//   コア1  : 210度 (左後ろ)
-//   コア2  : 330度 (右後ろ)
-// 全体を回したいときは kLayoutRotationDeg を変える。
-constexpr float kLayoutRadius = 26.0f;       // 円の半径(ステージの中心から各パーツまでの距離)
-constexpr float kLayoutRotationDeg = 0.0f;   // 全体を回す角度
-constexpr float kBodyAngleDeg = 90.0f;       // 本体(コアがすべて壊れるまで無敵。それまで攻撃しない)
-
-// コアの配置と攻撃の表(行の数は Boss::kCoreCount と合わせる)
-// コアごとに攻撃のタイミングをずらしてあり、同時に撃たれすぎないようにしている。
-//
-//   角度    HP   攻撃                       休み  待ち  数   角度   速さ  連射 間隔
-const BossCoreSpec kCoreSpecs[Boss::kCoreCount] = {
-	{ 210.0f, 20, BossCoreAttack::kAimedFan, 100,   0,  5, 10.0f, 0.55f,  2,  16 }, // コア1:自機狙い5-way を2連射
-	{ 330.0f, 20, BossCoreAttack::kRing,     120,  40, 14,  0.0f, 0.40f,  2,  30 }, // コア2:円形弾(14発)を、隙間をずらして2連射
-};
-static_assert(std::size(kCoreSpecs) == Boss::kCoreCount, "kCoreSpecs の行数が Boss::kCoreCount と合っていません");
-} // namespace
-
-static_assert(BossAppearance::kCoreCount == Boss::kCoreCount, "BossAppearance::kCoreCount が Boss::kCoreCount と合っていません");
+    constexpr float kPi = std::numbers::pi_v<float>;
+    constexpr float kDegToRad = kPi / 180.0f;
+}
 
 void Boss::Initialize(
-	Model *bodyModel,
-	const std::array<Model *, BossRings::kRingCount> &ringModels,
-	const std::array<Model *, kCoreCount> &coreModels,
-	Model *laserModel,
-	Model *bulletModel,
-	const Vector3 &arenaCenter,
-	float arenaRadius
-) {
-	assert(bodyModel);
-	for (Model *ringModel : ringModels) {
-		assert(ringModel);
-	}
-	for (Model *coreModel : coreModels) {
-		assert(coreModel);
-	}
-	assert(laserModel);
-	assert(bulletModel);
-	laserModel_ = laserModel;
-	bulletModel_ = bulletModel;
+    Model *bodyModel,
+    Model *coreModel,
+    Model *leftHandModel,
+    Model *rightHandModel,
+    Model *laserModel,
+    Model *bulletModel,
+    const Vector3 &arenaCenter,
+    float arenaRadius) {
+    assert(bodyModel);
+    assert(coreModel);
+    assert(leftHandModel);
+    assert(rightHandModel);
+    assert(laserModel);
+    assert(bulletModel);
+    assert(arenaRadius > 0.0f);
 
-	arenaCenter_ = arenaCenter;
-	arenaRadius_ = arenaRadius;
+    bodyModel_ = bodyModel;
+    coreModel_ = coreModel;
+    leftHandModel_ = leftHandModel;
+    rightHandModel_ = rightHandModel;
+    laserModel_ = laserModel;
+    bulletModel_ = bulletModel;
+    arenaCenter_ = arenaCenter;
+    arenaRadius_ = arenaRadius;
 
-	appearance_ = BossAppearance{};
+    // 塔はアリーナの円の内側、+Z 側の縁寄りに置く。
+    // コア(根元から -Z 側 kCoreOffsetZ)が、円周から kCoreRingInset だけ内側に来る。
+    bossBase_ = {
+        arenaCenter_.x,
+        arenaCenter_.y + 5.0f,
+        arenaCenter_.z + arenaRadius_ - kCoreRingInset - kCoreOffsetZ - 7.0f };
 
-	startDelay_ = kStartDelayFrames;
-	bodyAttackDelay_ = kBodyAttackDelayFrames;
-	lastSlashAngleDeg_ = 0.0f;
-	ringOffsetDeg_ = 0.0f;
-	spiralOffsetDeg_ = 0.0f;
-	lasers_.clear();
-	bullets_.clear();
+    lasers_.clear();
+    bullets_.clear();
+    appearance_ = BossAppearance{};
+    targetPosition_ = arenaCenter_;
+    phase_ = Phase::kHands;
+    hasEnteredSecondHandPhase_ = false;
+    isPresentation_ = false;
+    startDelay_ = kStartDelayFrames;
+    coreAttackDelay_ = kCoreAttackDelayFrames;
+    leftHandAttackTimer_ = 20;
+    rightHandAttackTimer_ = 70;
+    bobTimer_ = 0.0f;
+    bobWeight_ = 0.0f;
+    hitShakeTimer_ = 0;
+    lastSlashAngleDeg_ = 0.0f;
+    ringOffsetDeg_ = 0.0f;
+    spiralOffsetDeg_ = 0.0f;
 
-	// ステージの中心を囲む円周上の、角度 angleDeg の位置
-	const auto placeOnCircle = [this](float angleDeg) {
-		const float angle = (angleDeg + kLayoutRotationDeg) * kDegToRad;
-		return Vector3{
-			arenaCenter_.x + std::cos(angle) * kLayoutRadius,
-			arenaCenter_.y,
-			arenaCenter_.z + std::sin(angle) * kLayoutRadius
-		};
-	};
+    const Vector3 shift = BodyOriginShift();
+    const Vector3 bodyOrigin = { bossBase_.x + shift.x, bossBase_.y, bossBase_.z + shift.z };
+    body_.Initialize(bodyModel_, bodyOrigin, { kBodyScale, kBodyScale, kBodyScale });
+    body_.SetPose(bodyOrigin, { 0.0f, kBodyYaw, 0.0f });
 
-	// 本体とコア
-	// 位置はここで一度だけ決める(以後、動かない)
-	position_ = placeOnCircle(kBodyAngleDeg);
-	body_.Initialize(bodyModel, kBodyScale, kBodyRadius, kBodyMaxHP);
-	body_.SetPose(position_, 0.0f);
-	body_.SetHoverHeight(kBodyHoverHeight);
-	body_.SetSpin({ 0.011f, 0.017f, 0.007f }); // 立方体を、いろいろな方向に回す(ラジアン/フレーム)
-	rings_.Initialize(ringModels);
+    core_.Initialize(coreModel_, kCoreScale, kCoreRadius, kCoreMaxHP);
+    core_.SetLocalOffset(ToBodyLocal({ kCoreOffsetX, kCoreOffsetY, kCoreOffsetZ }));
+    core_.SetInvulnerable(true);
+    core_.SetVisualScale(0.0f);
+    lastCoreHP_ = core_.GetHP();
 
-	for (int i = 0; i < kCoreCount; ++i) {
-		Core &core = cores_[i];
-		core.spec = kCoreSpecs[i];
-		core.part.Initialize(coreModels[i], kCoreScale, kCoreRadius, core.spec.maxHP);
-		core.part.SetPose(placeOnCircle(core.spec.angleDeg), 0.0f);
-		core.part.SetHoverHeight(kCoreHoverHeight);
-		core.attackTimer = core.spec.startDelay;
-		core.shotsLeft = core.spec.burst;
-		core.ringOffsetDeg_ = 0.0f;
-	}
+    InitializeHands();
+    BuildBehaviorTree();
+    UpdateParts();
+}
 
-	targetPosition_ = arenaCenter_;
+void Boss::InitializeHands() {
+    leftHand_.Initialize(leftHandModel_, kHandScale, kHandRadius, kHandMaxHP);
+    leftHand_.SetLocalOffset(ToBodyLocal({ -kHandOffsetX, kHandOffsetY, kHandOffsetZ }));
+    leftHand_.SetInvulnerable(false);
 
-	BuildBehaviorTree();
-	UpdateParts();
+    rightHand_.Initialize(rightHandModel_, kHandScale, kHandRadius, kHandMaxHP);
+    rightHand_.SetLocalOffset(ToBodyLocal({ kHandOffsetX, kHandOffsetY, kHandOffsetZ }));
+    rightHand_.SetInvulnerable(false);
+
+    ConfigureHandFollow();
+
+    leftHandAttackTimer_ = 20;
+    rightHandAttackTimer_ = 70;
+}
+
+void Boss::ConfigureHandFollow() {
+    BossHand::FollowSetting setting;
+    setting.distance = kHandFollowDistance;
+    setting.sideAngle = kHandFollowSideAngle;
+    setting.maxSpeed = kHandFollowSpeed;
+    setting.slowRadius = kHandFollowSlowRadius;
+    setting.areaCenter = arenaCenter_;
+    setting.areaRadius = arenaRadius_;
+
+    setting.side = -1.0f; // 左手:プレイヤーから見て左(-X側)
+    leftHand_.SetFollowSetting(setting);
+
+    setting.side = 1.0f;  // 右手:プレイヤーから見て右(+X側)
+    rightHand_.SetFollowSetting(setting);
 }
 
 void Boss::BuildBehaviorTree() {
-	using namespace BT;
+    using namespace BT;
 
-	// ---- 行動(葉ノード)----
-	auto aimed5Way = [this]() { FireAimedFan(position_, 5, 12.0f, 0.60f); };
-	auto aimed7Way = [this]() { FireAimedFan(position_, 7, 10.0f, 0.60f); };
-	auto ring16 = [this]() { FireRing(position_, 16, 0.45f, ringOffsetDeg_); };
-	auto ring20 = [this]() { FireRing(position_, 20, 0.45f, ringOffsetDeg_); };
-	auto spiral = [this]() { FireSpiral(position_, 3, 0.42f, 13.0f, spiralOffsetDeg_); };
-	auto slash = [this]() { FireSlash(); };
+    // 露出したコアの攻撃。従来の本体攻撃パターンを維持する。
+    auto aimed5Way = [this]() { FireAimedFan(core_.GetPosition(), 5, 12.0f, 0.60f); };
+    auto aimed7Way = [this]() { FireAimedFan(core_.GetPosition(), 7, 10.0f, 0.60f); };
+    auto ring16 = [this]() { FireRing(core_.GetPosition(), 16, 0.45f, ringOffsetDeg_); };
+    auto ring20 = [this]() { FireRing(core_.GetPosition(), 20, 0.45f, ringOffsetDeg_); };
+    auto spiral = [this]() { FireSpiral(core_.GetPosition(), 3, 0.42f, 13.0f, spiralOffsetDeg_); };
+    auto slash = [this]() { FireSlash(); };
 
-	// レーザーを撃った後、跡が残っている間に次の攻撃へ移る待ち時間
-	const int slashWait = kSlashWarningFrames + 20;
+    const int slashWait = kSlashWarningFrames + 20;
 
-	// ---- 通常時 ----
-	//   自機狙い5-way を3連射 → レーザー → 円形弾を2回 → 一息
-	NodePtr normalPhase = MakeSequence(
-		MakeRepeat(3, MakeSequence(MakeDo(aimed5Way), MakeWait(20))),
-		MakeWait(20),
-		MakeDo(slash),
-		MakeWait(slashWait),
-		MakeRepeat(2, MakeSequence(MakeDo(ring16), MakeWait(30))),
-		MakeWait(20)
-	);
+    NodePtr normalPhase = MakeSequence(
+        MakeRepeat(3, MakeSequence(MakeDo(aimed5Way), MakeWait(20))),
+        MakeWait(20),
+        MakeDo(slash),
+        MakeWait(slashWait),
+        MakeRepeat(2, MakeSequence(MakeDo(ring16), MakeWait(30))),
+        MakeWait(20));
 
-	// ---- 体力が半分以下 ----
-	//   レーザーを2連続(別々の角度から)→ 円形弾(20発)を3回 → 自機狙い7-way を4連射
-	//   → 渦巻き弾を連続で8回 → 一息
-	NodePtr enragedPhase = MakeSequence(
-		MakeCondition([this]() { return IsEnraged(); }),
-		MakeDo(slash),
-		MakeWait(25),
-		MakeDo(slash),
-		MakeWait(slashWait),
-		MakeRepeat(3, MakeSequence(MakeDo(ring20), MakeWait(20))),
-		MakeRepeat(4, MakeSequence(MakeDo(aimed7Way), MakeWait(12))),
-		MakeRepeat(8, MakeSequence(MakeDo(spiral), MakeWait(6))),
-		MakeWait(30)
-	);
+    NodePtr enragedPhase = MakeSequence(
+        MakeCondition([this]() { return IsEnraged(); }),
+        MakeDo(slash),
+        MakeWait(25),
+        MakeDo(slash),
+        MakeWait(slashWait),
+        MakeRepeat(3, MakeSequence(MakeDo(ring20), MakeWait(20))),
+        MakeRepeat(4, MakeSequence(MakeDo(aimed7Way), MakeWait(12))),
+        MakeRepeat(8, MakeSequence(MakeDo(spiral), MakeWait(6))),
+        MakeWait(30));
 
-	// 上にあるものほど優先。体力が半分を切ると enragedPhase が成立し、
-	// 実行中だった通常時の行動を中断して切り替わる
-	behaviorTree_ = MakeSelector(std::move(enragedPhase), std::move(normalPhase));
+    behaviorTree_ = MakeSelector(std::move(enragedPhase), std::move(normalPhase));
 }
 
 void Boss::Update(const Vector3 &targetPosition) {
-	// 戦闘中は、見た目を通常の状態(浮遊量・大きさ・自転速度)へ戻す
-	appearance_ = BossAppearance{};
+    isPresentation_ = false;
+    appearance_ = BossAppearance{};
+    targetPosition_ = targetPosition;
 
-	targetPosition_ = targetPosition;
+    if (IsDead()) {
+        phase_ = Phase::kDead;
+        ClearAttacks();
+        return;
+    }
 
-	// 撃破後は、残っている攻撃も消して何もしない
-	if (IsDead()) {
-		lasers_.clear();
-		bullets_.clear();
-		return;
-	}
+    UpdatePhase();
 
-	// 各パーツをプレイヤーの方へ向ける(位置は動かない)
-	UpdateParts();
+    // 手がコアを守っている間だけ、プレイヤーを追いかける(コア露出中は定位置へ戻る)
+    const bool handsFollow = (phase_ == Phase::kHands || phase_ == Phase::kSecondHands);
+    leftHand_.SetFollowPlayer(handsFollow);
+    rightHand_.SetFollowPlayer(handsFollow);
 
-	// 攻撃(戦闘開始から少し待ってから)
-	if (startDelay_ > 0) {
-		--startDelay_;
-	} else {
-		// コアが残っている間は、各コアがそれぞれ自分のパターンで攻撃する
-		UpdateCoreAttacks();
+    UpdateBob();
+    UpdateHitShake();
+    UpdateParts();
 
-		// 本体は、コアがすべて壊れてから(少し間を置いて)攻撃を始める
-		if (AreCoresDestroyed()) {
-			if (bodyAttackDelay_ > 0) {
-				--bodyAttackDelay_;
-			} else {
-				const BT::Status status = behaviorTree_->Tick();
+    if (startDelay_ > 0) {
+        --startDelay_;
+    } else if (phase_ == Phase::kHands || phase_ == Phase::kSecondHands) {
+        UpdateHandAttacks();
+    } else if (phase_ == Phase::kCore) {
+        if (coreAttackDelay_ > 0) {
+            --coreAttackDelay_;
+        } else if (behaviorTree_) {
+            const BT::Status status = behaviorTree_->Tick();
+            if (status != BT::Status::kRunning) {
+                behaviorTree_->Reset();
+            }
+        }
+    }
 
-				// 木が最後まで終わったら、最初からやり直す
-				if (status != BT::Status::kRunning) {
-					behaviorTree_->Reset();
-				}
-			}
-		}
-	}
-
-	// レーザーの更新と、消えたレーザーの削除
-	UpdateLasers();
-
-	// 弾の更新と、ステージの外へ出た弾・消えた弾の削除
-	const float limit = arenaRadius_ + 10.0f;
-	for (auto &bullet : bullets_) {
-		bullet->Update();
-
-		const float dx = bullet->GetPosition().x - arenaCenter_.x;
-		const float dz = bullet->GetPosition().z - arenaCenter_.z;
-		if (dx * dx + dz * dz > limit * limit) {
-			bullet->OnHit();
-		}
-	}
-	bullets_.remove_if([](const std::unique_ptr<BossBullet> &bullet) {
-		return bullet->IsDead();
-	});
+    UpdateLasers();
+    UpdateBullets();
 }
 
+void Boss::UpdateBob() {
+    // コア露出中以外は揺らす。切り替わりで急に飛ばないよう、強さを少しずつ変える。
+    const float targetWeight = (phase_ == Phase::kCore) ? 0.0f : 1.0f;
+    if (bobWeight_ < targetWeight) {
+        bobWeight_ = (std::min)(bobWeight_ + kBobBlendPerFrame, targetWeight);
+    } else if (bobWeight_ > targetWeight) {
+        bobWeight_ = (std::max)(bobWeight_ - kBobBlendPerFrame, targetWeight);
+    }
 
-void Boss::UpdatePresentation(
-	const Vector3 &targetPosition,
-	const BossAppearance &appearance
-) {
-	// チュートリアル・登場演出中は攻撃を進めず、見た目だけ更新する
-	targetPosition_ = targetPosition;
-	appearance_ = appearance;
-	UpdateParts();
+    // 揺れが完全に止まっている間は、Sin波も止めておく(戻ってきたとき、基準から始まる)
+    if (bobWeight_ <= 0.0f) {
+        bobTimer_ = 0.0f;
+        return;
+    }
 
-	// チュートリアルで撃ったレーザーは、ここで動かす
-	UpdateLasers();
+    bobTimer_ += 2.0f * kPi / (kBobPeriodSeconds * 60.0f);
+    if (bobTimer_ > 2.0f * kPi) {
+        bobTimer_ -= 2.0f * kPi;
+    }
+
+    // 身体は動かすと、身体に付いている手も一緒に動く。手には、位相をずらした揺れをさらに足す。
+    const float bodyBob = std::sin(bobTimer_) * kBodyBobAmplitude * bobWeight_;
+    appearance_.bodyOffset.y += bodyBob;
+    appearance_.leftHandOffset.y += std::sin(bobTimer_ + kLeftHandBobPhase) * kHandBobAmplitude * bobWeight_;
+    appearance_.rightHandOffset.y += std::sin(bobTimer_ + kRightHandBobPhase) * kHandBobAmplitude * bobWeight_;
 }
 
-const Laser *Boss::FireDemoLaser() {
-	FireSlash();
-	return lasers_.back().get();
+void Boss::UpdateHitShake() {
+    // コアのHPが減ったら被弾。震えを最初から始める(当たり続けている間は、震えが続く)
+    const int coreHP = core_.GetHP();
+    if (coreHP < lastCoreHP_) {
+        hitShakeTimer_ = kHitShakeFrames;
+    }
+    lastCoreHP_ = coreHP;
+
+    if (hitShakeTimer_ <= 0) {
+        return;
+    }
+
+    // 時間とともに弱まる。残りフレームを位相に使うので、フレームごとに向きが細かく変わる
+    const float strength = static_cast<float>(hitShakeTimer_) / static_cast<float>(kHitShakeFrames);
+    const float t = static_cast<float>(hitShakeTimer_);
+    appearance_.bodyOffset.x += std::sin(t * kHitShakeSpeedX) * kHitShakeAmplitude * strength;
+    appearance_.bodyOffset.z += std::sin(t * kHitShakeSpeedZ + 1.0f) * kHitShakeAmplitude * strength;
+
+    --hitShakeTimer_;
 }
 
-void Boss::ClearAttacks() {
-	lasers_.clear();
-	bullets_.clear();
+void Boss::UpdatePhase() {
+    if (phase_ == Phase::kHands && AreHandsDestroyed()) {
+        phase_ = Phase::kCore;
+        coreAttackDelay_ = kCoreAttackDelayFrames;
+    } else if (phase_ == Phase::kCore && !hasEnteredSecondHandPhase_ && core_.GetHP() <= kSecondHandHPThreshold) {
+        BeginSecondHandPhase();
+    } else if (phase_ == Phase::kSecondHands && AreHandsDestroyed()) {
+        phase_ = Phase::kCore;
+        coreAttackDelay_ = kCoreAttackDelayFrames;
+        if (behaviorTree_) {
+            behaviorTree_->Reset();
+        }
+    }
 }
 
-void Boss::UpdateLasers() {
-	for (auto &laser : lasers_) {
-		laser->Update();
-	}
-	lasers_.remove_if([](const std::unique_ptr<Laser> &laser) {
-		return laser->IsDead();
-	});
+void Boss::BeginSecondHandPhase() {
+    phase_ = Phase::kSecondHands;
+    hasEnteredSecondHandPhase_ = true;
+    InitializeHands();
+    if (behaviorTree_) {
+        behaviorTree_->Reset();
+    }
 }
 
 void Boss::UpdateParts() {
-	// コアが残っている間、本体はダメージを受けない
-	body_.SetInvulnerable(!AreCoresDestroyed());
+    // 各パーツの追加回転
+    core_.SetRotationOffset({
+    appearance_.coreRotation.x,
+    kCoreYaw + appearance_.coreRotation.y,
+    appearance_.coreRotation.z });
 
-	// 位置は固定のまま、プレイヤーの方を向く
-	body_.FaceToward(targetPosition_);
-	for (Core &core : cores_) {
-		core.part.FaceToward(targetPosition_);
-	}
+    leftHand_.SetRotationOffset({
+    appearance_.leftHandRotation.x,
+    kLeftHandYaw + appearance_.leftHandRotation.y,
+    appearance_.leftHandRotation.z });
 
-	// 見た目の状態(浮かせる高さ・大きさ・自転)を反映する
-	body_.SetHoverHeight(appearance_.bodyHover);
-	body_.SetVisualScale(appearance_.bodyScale);
-	body_.SetSpin(appearance_.bodySpin);
-	for (int i = 0; i < kCoreCount; ++i) {
-		cores_[i].part.SetHoverHeight(appearance_.coreHover[i]);
-		cores_[i].part.SetVisualScale(appearance_.coreScale[i]);
-	}
+    rightHand_.SetRotationOffset({
+        appearance_.rightHandRotation.x,
+        kRightHandYaw + appearance_.rightHandRotation.y,
+        appearance_.rightHandRotation.z });
 
-	body_.Update();
-	for (Core &core : cores_) {
-		core.part.Update();
-	}
+    // 演出値は基準位置・配置に加算する。
+    // 身体モデルは根元の中心が原点からずれているうえ、Y軸に回して使うので、
+    // 身体の原点を BodyOriginShift() だけ補正して、塔の根元の中心を基準位置に合わせる。
+    const Vector3 shift = BodyOriginShift();
+    const Vector3 bodyPosition = {
+        bossBase_.x + shift.x + appearance_.bodyOffset.x,
+        bossBase_.y + appearance_.bodyOffset.y,
+        bossBase_.z + shift.z + appearance_.bodyOffset.z };
+    body_.SetPose(bodyPosition, {
+        appearance_.bodyRotation.x,
+        BodyYaw(),
+        appearance_.bodyRotation.z });
+    body_.SetScale({
+        kBodyScale * appearance_.bodyScale.x,
+        kBodyScale * appearance_.bodyScale.y,
+        kBodyScale * appearance_.bodyScale.z });
+    body_.Update();
 
-	// 輪は、浮かせた本体の中心(立方体の位置)を囲んで回る(高さは本体の見た目と同じ)
-	rings_.Update(
-		{ position_.x, position_.y + appearance_.bodyHover, position_.z },
-		kBodyScale,
-		appearance_.ringScale,
-		appearance_.ringSpeed);
+    const bool handsProtecting = (phase_ == Phase::kHands || phase_ == Phase::kSecondHands);
+    // 登場演出中は、戦闘フェーズに関係なく頭部兼コアを見せる。
+    // 戦闘中は両手が生きている間、コアを隠す。
+    const bool hideCore = handsProtecting && !isPresentation_;
+    core_.SetInvulnerable(handsProtecting || isPresentation_);
+    core_.SetVisualScale(hideCore ? Vector3{ 0.0f, 0.0f, 0.0f } : appearance_.coreScale);
+
+    core_.SetLocalOffset(ToBodyLocal({
+        kCoreOffsetX + appearance_.coreOffset.x,
+        kCoreOffsetY + appearance_.coreOffset.y,
+        kCoreOffsetZ + appearance_.coreOffset.z }));
+    core_.UpdateFromBody(body_, targetPosition_);
+
+    leftHand_.SetLocalOffset(ToBodyLocal({
+        -kHandOffsetX + appearance_.leftHandOffset.x,
+        kHandOffsetY + appearance_.leftHandOffset.y,
+        kHandOffsetZ + appearance_.leftHandOffset.z }));
+    rightHand_.SetLocalOffset(ToBodyLocal({
+        kHandOffsetX + appearance_.rightHandOffset.x,
+        kHandOffsetY + appearance_.rightHandOffset.y,
+        kHandOffsetZ + appearance_.rightHandOffset.z }));
+
+    // 手が破壊されていても UpdateFromBody は安全に呼べる。描画と対象取得は IsDead で除外する。
+    leftHand_.SetVisualScale(appearance_.leftHandScale);
+    rightHand_.SetVisualScale(appearance_.rightHandScale);
+    leftHand_.UpdateFromBody(body_, targetPosition_);
+    rightHand_.UpdateFromBody(body_, targetPosition_);
 }
 
-int Boss::GetAliveCoreCount() const {
-	int count = 0;
-	for (const Core &core : cores_) {
-		if (!core.part.IsDead()) {
-			++count;
-		}
-	}
-	return count;
+Vector3 Boss::BodyOriginShift() const {
+    // モデル上の根元の中心 (pivotX, 0, 0) × 倍率 を Y軸回転した位置が、身体の原点からのずれ。
+    // 原点をその逆向きにずらすと、根元の中心が基準位置に重なる。
+    const float yaw = BodyYaw();
+    const float px = kBodyModelPivotX * kModelScale;
+    return { -px * std::cos(yaw), 0.0f, px * std::sin(yaw) };
+}
+
+Vector3 Boss::ToBodyLocal(const Vector3 &fromBase) const {
+    const float yaw = BodyYaw();
+    const float c = std::cos(yaw);
+    const float s = std::sin(yaw);
+    const Vector3 shift = BodyOriginShift();
+
+    // 身体の原点から見たワールド向きのずれ
+    const float wx = fromBase.x - shift.x;
+    const float wz = fromBase.z - shift.z;
+
+    // Parts側の「yaw 回転」(x' = x*c + z*s, z' = -x*s + z*c)の逆回転
+    return { wx * c - wz * s, fromBase.y, wx * s + wz * c };
+}
+
+void Boss::UpdateHandAttacks() {
+    if (!leftHand_.IsDead()) {
+        if (leftHandAttackTimer_ > 0) {
+            --leftHandAttackTimer_;
+        } else {
+            FireAimedFan(leftHand_.GetPosition(), 3, 14.0f, 0.48f);
+            leftHandAttackTimer_ = kHandAttackInterval;
+        }
+    }
+
+    if (!rightHand_.IsDead()) {
+        if (rightHandAttackTimer_ > 0) {
+            --rightHandAttackTimer_;
+        } else {
+            FireAimedFan(rightHand_.GetPosition(), 3, 14.0f, 0.48f);
+            rightHandAttackTimer_ = kHandAttackInterval;
+        }
+    }
+}
+
+void Boss::UpdateLasers() {
+    for (auto &laser : lasers_) {
+        laser->Update();
+    }
+    lasers_.remove_if([](const std::unique_ptr<Laser> &laser) {
+        return laser->IsDead();
+        });
+}
+
+void Boss::UpdateBullets() {
+    const float limit = arenaRadius_ + 10.0f;
+    for (auto &bullet : bullets_) {
+        bullet->Update();
+        const float dx = bullet->GetPosition().x - arenaCenter_.x;
+        const float dz = bullet->GetPosition().z - arenaCenter_.z;
+        if (dx * dx + dz * dz > limit * limit) {
+            bullet->OnHit();
+        }
+    }
+    bullets_.remove_if([](const std::unique_ptr<BossBullet> &bullet) {
+        return bullet->IsDead();
+        });
+}
+
+void Boss::UpdatePresentation(const Vector3 &targetPosition, const BossAppearance &appearance) {
+    isPresentation_ = true;
+    targetPosition_ = targetPosition;
+    appearance_ = appearance;
+    leftHand_.SetFollowPlayer(false);
+    rightHand_.SetFollowPlayer(false);
+    // 登場演出中は揺らさない(演出が終わって戦闘が始まったら、ゆらぎが静かに入る)
+    bobTimer_ = 0.0f;
+    bobWeight_ = 0.0f;
+    hitShakeTimer_ = 0;
+    lastCoreHP_ = core_.GetHP();
+    UpdateParts();
+    UpdateLasers();
+}
+
+void Boss::EndPresentation(const Vector3 &targetPosition) {
+    isPresentation_ = false;
+    targetPosition_ = targetPosition;
+    appearance_ = BossAppearance{};
+    UpdateParts();
+}
+
+const Laser *Boss::FireDemoLaser() {
+    FireSlash();
+    return lasers_.empty() ? nullptr : lasers_.back().get();
+}
+
+void Boss::ClearAttacks() {
+    lasers_.clear();
+    bullets_.clear();
+}
+
+int Boss::GetAliveHandCount() const {
+    int count = 0;
+    if (!leftHand_.IsDead()) {
+        ++count;
+    }
+    if (!rightHand_.IsDead()) {
+        ++count;
+    }
+    return count;
 }
 
 std::vector<BossPart *> Boss::GetTargets() {
-	std::vector<BossPart *> targets;
-
-	if (!body_.IsDead()) {
-		targets.push_back(&body_);
-	}
-	for (Core &core : cores_) {
-		if (!core.part.IsDead()) {
-			targets.push_back(&core.part);
-		}
-	}
-
-	return targets;
+    std::vector<BossPart *> targets;
+    if (phase_ == Phase::kHands || phase_ == Phase::kSecondHands) {
+        if (!leftHand_.IsDead()) targets.push_back(&leftHand_);
+        if (!rightHand_.IsDead()) targets.push_back(&rightHand_);
+    } else if (phase_ == Phase::kCore && !core_.IsDead()) {
+        targets.push_back(&core_);
+    }
+    return targets;
 }
 
 std::vector<BossPart *> Boss::GetLockOnTargets() {
-	std::vector<BossPart *> targets;
-
-	// 本体は、コアがすべて壊れてダメージが通るようになってから狙える。
-	// (無敵かどうかの印ではなく、コアの数で直接判断する。
-	//  最後のコアを壊した直後のフレームでも、ロックが外れないようにするため)
-	if (!body_.IsDead() && AreCoresDestroyed()) {
-		targets.push_back(&body_);
-	}
-	for (Core &core : cores_) {
-		if (!core.part.IsDead()) {
-			targets.push_back(&core.part);
-		}
-	}
-
-	return targets;
-}
-
-void Boss::UpdateCoreAttacks() {
-	// 生き残りのコアが1つになったら、連射の休みを短くして、攻撃を速める
-	const float restScale = (GetAliveCoreCount() == 1) ? kLastCoreRestScale : 1.0f;
-
-	for (Core &core : cores_) {
-		if (core.part.IsDead()) {
-			continue;
-		}
-
-		// 次に撃つまで待つ
-		if (core.attackTimer > 0) {
-			--core.attackTimer;
-			continue;
-		}
-
-		// コアの位置から、それぞれのパターンで撃つ
-		const Vector3 &origin = core.part.GetPosition();
-		switch (core.spec.attack) {
-		case BossCoreAttack::kAimedFan:
-			FireAimedFan(origin, core.spec.count, core.spec.spreadDeg, core.spec.speed);
-			break;
-		case BossCoreAttack::kRing:
-			FireRing(origin, core.spec.count, core.spec.speed, core.ringOffsetDeg_);
-			break;
-		}
-
-		if (core.shotsLeft > 1) {
-			// 連射の途中は、短い間隔で次を撃つ
-			--core.shotsLeft;
-			core.attackTimer = core.spec.burstGap;
-		} else {
-			// 連射が終わったら、少し休んでから、次の連射を始める
-			core.shotsLeft = core.spec.burst;
-			core.attackTimer = (std::max)(1, static_cast<int>(static_cast<float>(core.spec.interval) * restScale));
-		}
-	}
+    // ロックオン対象も、実際にダメージを与えられるパーツに限定する。
+    return GetTargets();
 }
 
 void Boss::Draw(const Camera &camera) {
-	for (const auto &laser : lasers_) {
-		laser->Draw(camera);
-	}
-	for (const auto &bullet : bullets_) {
-		bullet->Draw(camera);
-	}
+    for (const auto &laser : lasers_) {
+        laser->Draw(camera);
+    }
+    for (const auto &bullet : bullets_) {
+        bullet->Draw(camera);
+    }
 
-	// 撃破後は何も描画しない(撃破済みのパーツは Draw の中で飛ばされる)
-	if (IsDead()) {
-		return;
-	}
+    if (IsDead()) {
+        return;
+    }
 
-	for (Core &core : cores_) {
-		core.part.Draw(camera);
-	}
-	body_.Draw(camera);
-	rings_.Draw(camera);
+    body_.Draw(camera);
+    core_.Draw(camera);
+    leftHand_.Draw(camera);
+    rightHand_.Draw(camera);
 }
 
 float Boss::NextSlashAngleDeg() {
-	std::uniform_real_distribution<float> dist(0.0f, 360.0f);
-
-	// 直線としての向き(180度で同じ線になる)が前回と近すぎたら、引き直す
-	float angle = dist(rng_);
-	for (int i = 0; i < 16; ++i) {
-		float diff = std::fmod(std::fabs(angle - lastSlashAngleDeg_), 180.0f);
-		diff = (std::min)(diff, 180.0f - diff);
-		if (diff >= kSlashMinAngleDiffDeg) {
-			break;
-		}
-		angle = dist(rng_);
-	}
-
-	lastSlashAngleDeg_ = angle;
-	return angle;
+    std::uniform_real_distribution<float> dist(0.0f, 360.0f);
+    float angle = dist(rng_);
+    for (int i = 0; i < 16; ++i) {
+        float diff = std::fmod(std::fabs(angle - lastSlashAngleDeg_), 180.0f);
+        diff = (std::min)(diff, 180.0f - diff);
+        if (diff >= kSlashMinAngleDiffDeg) {
+            break;
+        }
+        angle = dist(rng_);
+    }
+    lastSlashAngleDeg_ = angle;
+    return angle;
 }
 
 void Boss::FireSlash() {
-	// 撃つたびに、前回と十分に違う角度をランダムに選ぶ(角度は度。0度が +X、90度が +Z)
-	const float angleDeg = NextSlashAngleDeg();
-	const float rad = angleDeg * kDegToRad;
-	const float dirX = std::cos(rad);
-	const float dirZ = std::sin(rad);
+    const float angleDeg = NextSlashAngleDeg();
+    const float rad = angleDeg * kDegToRad;
+    const float dirX = std::cos(rad);
+    const float dirZ = std::sin(rad);
 
-	// 自機の位置を通る直線が、「ステージの外側の円」と交わる2点を求める
-	//   始点 = 自機から後ろ向きの交点(ステージの外)
-	//   終点 = 自機から前向きの交点(ステージの外)
-	// 自機はステージの中にいるので、直線は必ず円と2点で交わる
-	const float outerRadius = arenaRadius_ + kSlashMargin;
-	const float relX = targetPosition_.x - arenaCenter_.x;
-	const float relZ = targetPosition_.z - arenaCenter_.z;
-	const float b = relX * dirX + relZ * dirZ;
-	const float c = relX * relX + relZ * relZ - outerRadius * outerRadius;
-	const float half = std::sqrt((std::max)(b * b - c, 0.0f));
+    const float outerRadius = arenaRadius_ + kSlashMargin;
+    const float relX = targetPosition_.x - arenaCenter_.x;
+    const float relZ = targetPosition_.z - arenaCenter_.z;
+    const float b = relX * dirX + relZ * dirZ;
+    const float c = relX * relX + relZ * relZ - outerRadius * outerRadius;
+    const float half = std::sqrt((std::max)(b * b - c, 0.0f));
+    const float beginDistance = -b - half;
+    const float totalLength = half * 2.0f;
+    const Vector3 begin = {
+        targetPosition_.x + dirX * beginDistance,
+        arenaCenter_.y,
+        targetPosition_.z + dirZ * beginDistance };
 
-	const float beginDistance = -b - half;       // 自機から始点までの距離(後ろ向きなので負)
-	const float totalLength = half * 2.0f;       // 始点から終点までの距離
-	const Vector3 begin = {
-		targetPosition_.x + dirX * beginDistance,
-		0.0f,
-		targetPosition_.z + dirZ * beginDistance
-	};
+    LaserParams params;
+    params.position = begin;
+    params.initialLength = 0.0f;
+    params.width = kSlashWidth;
+    params.delay = kSlashWarningFrames;
+    params.lifeFrames = kSlashExtendFrames + kSlashStayFrames;
+    params.warningLength = totalLength;
 
-	// 始点から終点までの距離を、伸びるフレーム数で割った「1フレームあたりの伸び」
-	const float span = totalLength / static_cast<float>(kSlashExtendFrames);
+    std::vector<LaserKeyframe> keyframes;
+    LaserKeyframe extend;
+    extend.frame = 0;
+    extend.angleDeg = angleDeg;
+    extend.lengthVelocity = totalLength / static_cast<float>(kSlashExtendFrames);
+    keyframes.push_back(extend);
 
-	LaserParams params;
-	params.position = begin;
-	params.initialLength = 0.0f;
-	params.width = kSlashWidth;
-	params.delay = kSlashWarningFrames;
-	params.lifeFrames = kSlashExtendFrames + kSlashStayFrames;
-	params.warningLength = totalLength;
+    LaserKeyframe stop;
+    stop.frame = kSlashExtendFrames;
+    stop.angleDeg = std::nullopt;
+    keyframes.push_back(stop);
 
-	std::vector<LaserKeyframe> keyframes;
-
-	// 実体化してすぐ、角度 angleDeg の向きに毎フレーム span ずつ伸ばす
-	LaserKeyframe extend;
-	extend.frame = 0;
-	extend.angleDeg = angleDeg;
-	extend.lengthVelocity = span;
-	keyframes.push_back(extend);
-
-	// 伸びきったら、長さの変化を止める(角度は引き継ぐ)
-	LaserKeyframe stop;
-	stop.frame = kSlashExtendFrames;
-	stop.angleDeg = std::nullopt;
-	keyframes.push_back(stop);
-
-	auto laser = std::make_unique<Laser>();
-	laser->Initialize(laserModel_, params, std::move(keyframes));
-	lasers_.push_back(std::move(laser));
+    auto laser = std::make_unique<Laser>();
+    laser->Initialize(laserModel_, params, std::move(keyframes));
+    lasers_.push_back(std::move(laser));
 }
 
 void Boss::FireAimedFan(const Vector3 &origin, int wayCount, float spreadDeg, float speed) {
-	const Vector3 &position = origin;
-
-	// プレイヤーへの角度(0度が +X、90度が +Z)
-	const float aimAngle = std::atan2(
-		targetPosition_.z - position.z,
-		targetPosition_.x - position.x
-	);
-
-	// 狙いを中心に、左右へ spreadDeg ずつ広げて並べる
-	for (int i = 0; i < wayCount; ++i) {
-		const float offset =
-			(static_cast<float>(i) - static_cast<float>(wayCount - 1) * 0.5f) * spreadDeg * kDegToRad;
-		const float angle = aimAngle + offset;
-
-		auto bullet = std::make_unique<BossBullet>();
-		bullet->Initialize(
-			bulletModel_,
-			position,
-			{ std::cos(angle) * speed, 0.0f, std::sin(angle) * speed }
-		);
-		bullets_.push_back(std::move(bullet));
-	}
+    if (wayCount <= 0) return;
+    // 発射位置は、origin(手・コアの中心)の XZ に、プレイヤーと同じ高さ(Y)を合わせる。
+    // 弾は常にプレイヤーの高さを水平に飛ぶ(空中を降りてくる弾がなく、当たり判定の見た目とそろう)
+    const Vector3 spawn = { origin.x, targetPosition_.y, origin.z };
+    const float aimAngle = std::atan2(targetPosition_.z - origin.z, targetPosition_.x - origin.x);
+    for (int i = 0; i < wayCount; ++i) {
+        const float offset = (static_cast<float>(i) - static_cast<float>(wayCount - 1) * 0.5f) * spreadDeg * kDegToRad;
+        const float angle = aimAngle + offset;
+        auto bullet = std::make_unique<BossBullet>();
+        bullet->Initialize(bulletModel_, spawn, { std::cos(angle) * speed, 0.0f, std::sin(angle) * speed });
+        bullets_.push_back(std::move(bullet));
+    }
 }
 
 void Boss::FireRadial(const Vector3 &origin, int count, float speed, float offsetDeg) {
-	for (int i = 0; i < count; ++i) {
-		const float angle =
-			(offsetDeg + 360.0f * static_cast<float>(i) / static_cast<float>(count)) * kDegToRad;
-
-		auto bullet = std::make_unique<BossBullet>();
-		bullet->Initialize(
-			bulletModel_,
-			origin,
-			{ std::cos(angle) * speed, 0.0f, std::sin(angle) * speed }
-		);
-		bullets_.push_back(std::move(bullet));
-	}
+    if (count <= 0) return;
+    // 発射位置の高さは、プレイヤーと同じ(FireAimedFan と同じ)
+    const Vector3 spawn = { origin.x, targetPosition_.y, origin.z };
+    for (int i = 0; i < count; ++i) {
+        const float angle = (offsetDeg + 360.0f * static_cast<float>(i) / static_cast<float>(count)) * kDegToRad;
+        auto bullet = std::make_unique<BossBullet>();
+        bullet->Initialize(bulletModel_, spawn, { std::cos(angle) * speed, 0.0f, std::sin(angle) * speed });
+        bullets_.push_back(std::move(bullet));
+    }
 }
 
 void Boss::FireRing(const Vector3 &origin, int count, float speed, float &offsetDeg) {
-	FireRadial(origin, count, speed, offsetDeg);
-
-	// 次に撃つときは、弾と弾の間の半分だけ回して、隙間の位置を変える
-	offsetDeg += 180.0f / static_cast<float>(count);
+    FireRadial(origin, count, speed, offsetDeg);
+    if (count > 0) offsetDeg += 180.0f / static_cast<float>(count);
 }
 
 void Boss::FireSpiral(const Vector3 &origin, int arms, float speed, float stepDeg, float &offsetDeg) {
-	FireRadial(origin, arms, speed, offsetDeg);
-
-	// 撃つたびに stepDeg ずつ回す
-	offsetDeg += stepDeg;
+    FireRadial(origin, arms, speed, offsetDeg);
+    offsetDeg += stepDeg;
 }

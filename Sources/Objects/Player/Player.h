@@ -46,6 +46,11 @@ public:
         return hp_;
     }
 
+    // 最大の体力(体力バーの割合の計算に使う)
+    int GetMaxHP() const {
+        return kMaxHP;
+    }
+
     // 位置
     const KamataEngine::Vector3 &GetPosition() const {
         return worldTransform_.translation_;
@@ -177,7 +182,7 @@ private:
 #pragma region 体力・無敵時間関連
 
     // 体力・無敵時間の設定
-    static constexpr int kMaxHP = 3;
+    static constexpr int kMaxHP = 10;
     static constexpr int kInvincibleFrames = 120;
     static constexpr float kHitRadius = 0.5f;
 

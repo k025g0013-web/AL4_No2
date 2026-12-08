@@ -9,6 +9,10 @@ using namespace KamataEngine;
 
 namespace {
 
+    // プレイヤーの高さ。モデルは原点が中心(下端が約 -1.0)なので、Y=0 だと地面に埋まる。
+    // 下端が地面に来るよう、持ち上げる量。沈んで見えるなら増やし、浮いて見えるなら減らす。
+    constexpr float kGroundOffsetY = 1.0f;
+
     // XZ平面に落として長さ1にする
     bool FlattenAndNormalize(Vector3 &v) {
         v.y = 0.0f;
@@ -40,7 +44,13 @@ void Player::Initialize(Model *model, Model *bulletModel) {
 
     // ワールド変換の初期化
     worldTransform_.Initialize();
-    worldTransform_.translation_ = { 0.0f, 0.0f, 0.0f };
+    worldTransform_.translation_ = { 0.0f, kGroundOffsetY, 0.0f };
+
+    // 最初の Update() より前に描画されても、正しい高さで出るよう、行列もここで作っておく
+    worldTransform_.matWorld_ = MakeAffineMatrix(
+        worldTransform_.scale_, worldTransform_.rotation_, worldTransform_.translation_
+    );
+    worldTransform_.TransferMatrix();
 }
 
 void Player::Update() {
@@ -60,7 +70,7 @@ void Player::Update() {
     // 弾の更新
     UpdateBullets();
 
-    worldTransform_.translation_.y = 0.0f;
+    worldTransform_.translation_.y = kGroundOffsetY;
 
     // アフィン変換行列
     worldTransform_.matWorld_ = MakeAffineMatrix(
@@ -163,7 +173,7 @@ void Player::Move(float dirX, float dirZ) {
     if (!isFacingLocked_) {
         worldTransform_.rotation_.y = std::atan2(worldX, worldZ) + modelYawOffset_;
 
-        facingDir_ = {worldX / worldLength, 0.0f, worldZ / worldLength};
+        facingDir_ = { worldX / worldLength, 0.0f, worldZ / worldLength };
     }
 
     // 移動
@@ -171,7 +181,7 @@ void Player::Move(float dirX, float dirZ) {
     worldTransform_.translation_.z += velocity_.z;
 
     // 矩形範囲内に収める
-    worldTransform_.translation_.x = 
+    worldTransform_.translation_.x =
         std::clamp(worldTransform_.translation_.x, areaLeft_, areaRight_);
 
     worldTransform_.translation_.z =

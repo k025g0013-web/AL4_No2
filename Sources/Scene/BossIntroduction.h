@@ -3,17 +3,6 @@
 
 #include "Objects/Boss/BossAppearance.h"
 
-// ボス登場演出のタイムライン(約7.8秒)
-//
-// 時刻だけから、その瞬間の「カメラ・ボスの見た目・画面の演出」をすべて計算する。
-// 描画やカメラへの反映は GameScene が行う。
-//
-//   0.0〜2.4   警告。赤く点滅して WARNING。カメラは自機の後ろから、ステージ全体の俯瞰へ動く
-//   0.9〜      ステージの奥から、中央の立方体がせり上がる
-//   1.6〜      輪が1本ずつ開く
-//   2.5〜      分身体(手)が、左後ろ・右後ろからせり上がる(俯瞰のまま見せる)
-//   4.4〜5.9   カメラがボスへ寄る。ボスの名前を表示
-//   6.3〜7.8   カメラが、自機を追う通常のカメラへなめらかに戻る(演出の終わりと戦闘開始が、そのままつながる)
 class BossIntroduction {
 public:
 	struct CameraPose {
@@ -28,7 +17,6 @@ public:
 		float targetScale = 0.0f; // チュートリアルの的の大きさの倍率(1 → 0 で消える)
 		float letterbox = 0.0f;   // 画面の上下の黒帯の出具合(0〜1)
 		float warningFlash = 0.0f; // 画面を赤くする強さ(0〜1)
-		float warningText = 0.0f;  // WARNING の文字の濃さ(0〜1)
 		float nameAlpha = 0.0f;    // ボスの名前の濃さ(0〜1)
 		float nameSlide = 1.0f;    // ボスの名前が滑り込む進み具合(0 → 1)
 		float skipHint = 0.0f;     // 「ENTER でスキップ」の濃さ(0〜1)

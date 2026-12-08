@@ -13,74 +13,90 @@
 #include "Objects/Skydome/Skydome.h"
 
 #include <algorithm>
-#include <cfloat>
 #include <cmath>
 #include <vector>
-#include <imgui.h>
 
 using namespace KamataEngine;
 
 namespace {
-// ---- 進行 ----
-// true なら、チュートリアルを一度終えたあとのプレイでは、チュートリアルを飛ばして登場演出から始める
-// (ゲームオーバー → タイトル → 再挑戦のたびに、同じチュートリアルをやらされないように)
-constexpr bool kSkipTutorialOnRetry = true;
-bool g_hasCompletedTutorial = false;
+    // ---- 進行 ----
+    // true なら、チュートリアルを一度終えたあとのプレイでは、チュートリアルを飛ばして登場演出から始める
+    // (ゲームオーバー → タイトル → 再挑戦のたびに、同じチュートリアルをやらされないように)
+    constexpr bool kSkipTutorialOnRetry = true;
+    bool g_hasCompletedTutorial = false;
 
-// ---- 画面 ----
-constexpr float kScreenWidth = 1280.0f;
-constexpr float kScreenHeight = 720.0f;
-constexpr float kLetterboxHeight = 84.0f; // 上下の黒帯の高さ
+    // ---- 画面 ----
+    constexpr float kScreenWidth = 1280.0f;
+    constexpr float kScreenHeight = 720.0f;
+    constexpr float kLetterboxHeight = 84.0f; // 上下の黒帯の高さ
 
-// ---- ボスの名前(登場演出で表示する。ImGui の標準フォントで表示できる英数字のみ)----
-constexpr const char *kBossName = "ETERNAL CUBE";
-constexpr const char *kBossSubtitle = "- The Endless Guardian -";
+    // ---- 登場演出・戦闘開始の文字(Resources/images のテクスチャ。表示サイズは画像の実寸)----
+    const Vector2 kSkipHintSize = { 136.0f, 37.0f };   // skipHint.png
+    const Vector2 kBossNameSize = { 847.0f, 178.0f };  // bossName.png
+    constexpr float kBossNameScale = 0.7f;                 // 名前の表示倍率(帯の高さに収める)
 
-// ---- チュートリアルの練習用の的 ----
-struct TargetSpec {
-    float x;
-    float z;
-};
-constexpr TargetSpec kTargetSpecs[] = {
-    { -12.0f, 16.0f }, // 自機の前方、左寄り
-    { 13.0f, 21.0f },  // 自機の前方、右寄り(少し遠い)
-};
-constexpr float kTargetScale = 4.5f;  // boss_cube は小さいので、大きく拡大する
-constexpr float kTargetRadius = 1.6f; // 弾が当たる半径
-constexpr float kTargetHover = 1.6f;  // 浮かせる高さ
+    // ボスの名前の帯(画面の下寄りに、左から滑り込む)
+    constexpr float kNameBandTop = kScreenHeight * 0.60f;
+    constexpr float kNameBandHeight = 150.0f;
+    constexpr float kNameLineHeight = 3.0f;
 
-// ---- 戦闘開始の表示 ----
-constexpr int kBattleBannerFrames = 100;
+    // ---- 被弾したときのカメラシェイク(小さめ)----
+    constexpr float kDamageShakePosition = 0.35f; // 位置の揺れ(ワールド距離)
+    constexpr float kDamageShakeRotation = 0.008f; // 見下ろし角・傾きの揺れ(ラジアン。約0.5度)
+    constexpr int kDamageShakeFrames = 18;         // 揺れる長さ(フレーム)
 
-// ---- 文字の表示(ImGui)の補助 ----
-float Saturate(float value) {
-    return std::clamp(value, 0.0f, 1.0f);
-}
+    // ---- 体力バー(white1x1 のスプライト)----
+    // ボス:画面上部の中央に、長めの赤いバー
+    const Vector2 kBossHpBarSize = { 780.0f, 24.0f };
+    const Vector2 kBossHpBarPosition = { (kScreenWidth - 780.0f) * 0.5f, 32.0f };
+    const Vector4 kBossHpColor = { 0.85f, 0.10f, 0.12f, 1.0f };
+    // 両手:ボスの体力バーの下に、左右に並べる(合わせた幅がボスのバーと同じ)
+    constexpr float kHandHpBarGap = 20.0f;   // 左右のバーの間隔
+    constexpr float kHandHpBarHeight = 12.0f;
+    constexpr float kHandHpBarTopMargin = 14.0f; // ボスのバーとの間隔(枠の分を含む)
+    const float kHandHpBarWidth = (780.0f - kHandHpBarGap) * 0.5f;
+    const Vector2 kHandHpBarSize = { kHandHpBarWidth, kHandHpBarHeight };
+    const Vector2 kLeftHandHpBarPosition = { (kScreenWidth - 780.0f) * 0.5f, 32.0f + 24.0f + kHandHpBarTopMargin };
+    const Vector2 kRightHandHpBarPosition = { kLeftHandHpBarPosition.x + kHandHpBarWidth + kHandHpBarGap, kLeftHandHpBarPosition.y };
+    const Vector4 kHandHpColor = { 0.95f, 0.55f, 0.12f, 1.0f };
+    const Vector4 kHandHpTrailColor = { 1.0f, 0.85f, 0.55f, 1.0f };
+    // プレイヤー:画面の左下に、青いバー
+    const Vector2 kPlayerHpBarSize = { 320.0f, 22.0f };
+    const Vector2 kPlayerHpBarPosition = { 48.0f, kScreenHeight - 48.0f - 22.0f };
+    const Vector4 kPlayerHpColor = { 0.15f, 0.45f, 0.95f, 1.0f };
 
-ImU32 Rgba(int r, int g, int b, float alpha) {
-    return IM_COL32(r, g, b, static_cast<int>(255.0f * Saturate(alpha)));
-}
+    // ---- チュートリアルの練習用の的 ----
+    struct TargetSpec {
+        float x;
+        float z;
+    };
+    constexpr TargetSpec kTargetSpecs[] = {
+        { -12.0f, 16.0f }, // 自機の前方、左寄り
+        { 12.0f,  16.0f },  // 自機の前方、右寄り(少し遠い)
+    };
+    constexpr float kTargetScale = 2.0f;  // boss_cube は小さいので、大きく拡大する
+    constexpr float kTargetRadius = 1.6f; // 弾が当たる半径
+    constexpr float kTargetHover = 1.6f;  // 浮かせる高さ
 
-// 画面の横方向の中心を centerX として、文字を中央寄せで描く(影つき)
-void DrawTextCentered(
-    ImDrawList *draw, const char *text, float centerX, float y, float size,
-    ImU32 color, ImU32 shadow
-) {
-    ImFont *font = ImGui::GetFont();
-    const ImVec2 textSize = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
-    const ImVec2 position(centerX - textSize.x * 0.5f, y);
-    const float offset = (std::max)(2.0f, size * 0.04f);
-    draw->AddText(font, size, ImVec2(position.x + offset, position.y + offset), shadow, text);
-    draw->AddText(font, size, position, color, text);
-}
+    // ---- 補助 ----
+    float Saturate(float value) {
+        return std::clamp(value, 0.0f, 1.0f);
+    }
 } // namespace
 
 GameScene::GameScene() = default;
 GameScene::~GameScene() = default;
 
 void GameScene::Initialize() {
+    isGameOver_ = false;
+    isClear_ = false;
+    showHpBars_ = false;
+    letterboxRatio_ = 0.0f;
+    flashAlpha_ = 0.0f;
+
     InitializeObjects();
     InitializeSprites();
+    pauseMenu_.Initialize();
     InitializeTrainingTargets();
 
     // ボスはまだ登場していない(登場演出まで、見えない状態にしておく)
@@ -97,6 +113,33 @@ void GameScene::Initialize() {
 void GameScene::Update() {
     if (!currentState_) {
         return;
+    }
+
+    // ---- ポーズ ----
+    // 開いている間は、ゲームの更新を止める(演出・弾・タイマーもそのまま止まる)
+    if (pauseMenu_.IsOpen()) {
+        pauseMenu_.Update();
+
+        switch (pauseMenu_.TakeResult()) {
+        case PauseMenu::Result::kRetry:
+            RequestSceneChange(SceneType::kGame); // GameScene を作り直す
+            break;
+        case PauseMenu::Result::kTitle:
+            RequestSceneChange(SceneType::kTitle);
+            break;
+        default:
+            break; // kResume は PauseMenu が自分で閉じる。次のフレームからゲームが進む
+        }
+        return;
+    }
+
+    // ESC / P でポーズ(勝敗が決まって、画面を切り替える最中は開かない)
+    if (!IsSceneChangeRequested()) {
+        Input *input = Input::GetInstance();
+        if (input->TriggerKey(DIK_ESCAPE) || input->TriggerKey(DIK_P)) {
+            pauseMenu_.Open();
+            return;
+        }
     }
 
     currentState_->Update(*this);
@@ -147,6 +190,12 @@ void GameScene::Draw() {
     if (flashAlpha_ > 0.001f) {
         flashOverlay_->Draw();
     }
+    if (showHpBars_) {
+        bossHpBar_.Draw();
+        leftHandHpBar_.Draw();
+        rightHandHpBar_.Draw();
+        playerHpBar_.Draw();
+    }
     if (letterboxRatio_ > 0.001f) {
         letterboxTop_->Draw();
         letterboxBottom_->Draw();
@@ -157,6 +206,9 @@ void GameScene::Draw() {
     if (currentState_) {
         currentState_->Draw(*this);
     }
+
+    // ポーズ画面は最前面(閉じているときは何も描かない)
+    pauseMenu_.Draw();
 }
 
 void GameScene::InitializeObjects() {
@@ -173,16 +225,14 @@ void GameScene::InitializeObjects() {
     Model *modelPlayer = assets->GetModel("player");                // プレイヤー
     Model *modelBulletPlayer = assets->GetModel("bulletPlayer");    // プレイヤー　弾
 
-    // ボス
-    Model *modelBossCube = assets->GetModel("bossCore");            // ボス　コア
-    Model *modelBossRingTri = assets->GetModel("bossRingPyramid");  // ボス　輪　三角錐
-    Model *modelBossRingQuad = assets->GetModel("bossRingPyramid"); // ボス　輪　立方体
-    
-    Model *modelBossRightHand = assets->GetModel("bossRightHand");  // ボス　右手
-    Model *modelBossLeftHand = assets->GetModel("bossLeftHand");    // ボス　左手
+    // ボス(身体・頭部兼コア・左右の手)
+    Model *modelBossBody = assets->GetModel("bossBody");
+    Model *modelBossHead = assets->GetModel("bossHead");
+    Model *modelBossLeftHand = assets->GetModel("bossLeftHand");
+    Model *modelBossRightHand = assets->GetModel("bossRightHand");
 
-    Model *modelBulletBoss = assets->GetModel("bulletBoss");        // ボス　弾
-    Model *modelLaser = assets->GetModel("laser");                  // レーザー
+    Model *modelBulletBoss = assets->GetModel("bulletBoss");
+    Model *modelLaser = assets->GetModel("laser");
 
 
     skydome_ = std::make_unique<Skydome>();
@@ -190,24 +240,30 @@ void GameScene::InitializeObjects() {
 
     stage_ = std::make_unique<Stage>();
     stage_->Initialize(modelStage, modelLantern);
-    // プレイヤー用定数
-    float stageRadius = stage_->GetRadius();
-    Vector3 stageCenter = stage_->GetCenter();
 
     player_ = std::make_unique<Player>();
     player_->Initialize(modelPlayer, modelBulletPlayer);
     // ステージの範囲内でプレイヤーを移動させる
+    const float stageRadius = stage_->GetRadius();
     player_->SetMovableArea(-stageRadius, stageRadius, -stageRadius, stageRadius);
-    player_->SetMovableCircle(stageCenter.x, stageCenter.z, stageRadius - 1.0f);
+    player_->SetMovableCircle(
+        stage_->GetCenter().x,
+        stage_->GetCenter().z,
+        stageRadius - 1.0f);
     // ロックオン
     lockOn_ = std::make_unique<LockOn>();
 
     // ボス
     boss_ = std::make_unique<Boss>();
-    boss_->Initialize(modelBossCube, 
-        { modelBossRingTri, modelBossRingQuad, modelBossRingTri },  // 輪(外側 → 内側)
-        { modelBossLeftHand, modelBossRightHand },                        // 分身体(コア1・コア2)
-        modelLaser, modelBulletBoss, stage_->GetCenter(), stage_->GetRadius());
+    boss_->Initialize(
+        modelBossBody,
+        modelBossHead,
+        modelBossLeftHand,
+        modelBossRightHand,
+        modelLaser,
+        modelBulletBoss,
+        stage_->GetCenter(),
+        stageRadius);
 
     // カメラ
     cameraManager_ = std::make_unique<GameCameraManager>();
@@ -233,17 +289,38 @@ void GameScene::InitializeSprites() {
     flashOverlay_->SetSize({ kScreenWidth, kScreenHeight });
     flashOverlay_->SetColor({ 1.0f, 0.05f, 0.05f, 0.0f });
 
+    // 体力バー
+    bossHpBar_.Initialize(handle, kBossHpBarPosition, kBossHpBarSize, kBossHpColor);
+    leftHandHpBar_.Initialize(handle, kLeftHandHpBarPosition, kHandHpBarSize, kHandHpColor, kHandHpTrailColor);
+    rightHandHpBar_.Initialize(handle, kRightHandHpBarPosition, kHandHpBarSize, kHandHpColor, kHandHpTrailColor);
+    playerHpBar_.Initialize(handle, kPlayerHpBarPosition, kPlayerHpBarSize, kPlayerHpColor,
+        { 0.65f, 0.85f, 1.0f, 1.0f });
+
+    // 文字・帯のスプライト(位置と色は、表示するときに毎フレーム設定する)
+    AssetManager *assets = AssetManager::GetInstance();
+    auto createSprite = [assets](const char *file, const Vector2 &size) {
+        std::unique_ptr<Sprite> sprite(Sprite::Create(assets->GetTextureHandle(file), { 0.0f, 0.0f }));
+        sprite->SetSize(size);
+        return sprite;
+        };
+
+    skipHint_ = createSprite("images/skipHint.png", kSkipHintSize);
+
+    bossNameText_ = createSprite(
+        "images/bossName.png",
+        { kBossNameSize.x * kBossNameScale, kBossNameSize.y * kBossNameScale });
+
     letterboxRatio_ = 0.0f;
     flashAlpha_ = 0.0f;
 }
 
 void GameScene::InitializeTrainingTargets() {
-    Model *modelTarget = AssetManager::GetInstance()->GetModel("bossCore");
+    Model *modelTarget = AssetManager::GetInstance()->GetModel("tutorialObject");
 
     for (int i = 0; i < kTrainingTargetCount; ++i) {
         BossPart &target = trainingTargets_[i];
         target.Initialize(modelTarget, kTargetScale, kTargetRadius, 1);
-        target.SetPose({ kTargetSpecs[i].x, 0.0f, kTargetSpecs[i].z }, 0.0f);
+        target.SetPose({ kTargetSpecs[i].x, 0.0f, kTargetSpecs[i].z }, {});
         target.SetHoverHeight(kTargetHover);
         target.SetSpin({ 0.02f, 0.03f, 0.012f });
         target.Update();
@@ -336,10 +413,9 @@ int GameScene::CheckTutorialHits() {
 // ボス登場演出
 // ---------------------------------------------------------------------------------------------
 
-void GameScene::BeginBossIntroduction() {
+void GameScene::BeginBossIntroduction(BossIntroduction &introduction) {
     g_hasCompletedTutorial = true;
 
-    // ロックオンを解除し、ボスの攻撃を片づける(的は演出中に小さくなって消える)
     lockOn_->Reset();
     boss_->ClearAttacks();
 
@@ -347,54 +423,25 @@ void GameScene::BeginBossIntroduction() {
     camera.ClearLockOn();
     cameraManager_->SetType(GameCameraManager::Type::kNormal);
 
-    // 演出の開始のカメラ:いまの自機追従カメラ
+    // 演出開始時のカメラ
     BossIntroduction::CameraPose startPose;
     startPose.position = camera.GetTranslation();
     startPose.rotation = camera.GetCamera().rotation_;
 
-    // 演出の終了のカメラ:戦闘開始時の自機追従カメラ(BeginBattle で Reset したときと同じ位置)。
-    // 一度 Reset して位置を読み取る。プレイヤーは演出中に動かないので、同じ位置になる
+    // 演出終了時のカメラ
     camera.SetTarget(player_.get());
     cameraManager_->Reset();
+
     BossIntroduction::CameraPose endPose;
     endPose.position = camera.GetTranslation();
     endPose.rotation = camera.GetCamera().rotation_;
 
-    // 演出中は、カメラを演出専用にする(ターゲットを外すと、Update で上書きされない)
+    // 演出中はカメラを固定
     camera.SetTarget(nullptr);
     camera.SetPose(startPose.position, startPose.rotation);
 
-    introduction_.Begin(boss_->GetPosition(), startPose, endPose);
-}
-
-bool GameScene::UpdateBossIntroduction() {
-    Input *input = Input::GetInstance();
-
-    // プレイヤーの操作は止める(飛んでいる弾と、無敵時間だけ進める)
-    player_->SetInputEnabled(false);
-    player_->Update();
-
-    // ENTER でスキップ
-    if (input->TriggerKey(DIK_RETURN)) {
-        return true;
-    }
-
-    introduction_.Update();
-    const BossIntroduction::State &state = introduction_.GetState();
-
-    // カメラ・ボス・的を、タイムラインの状態に合わせる
-    cameraManager_->GetNormalCamera().SetPose(state.camera.position, state.camera.rotation);
-    UpdateTrainingTargets(state.targetScale);
-    boss_->UpdatePresentation(player_->GetPosition(), state.boss);
-    UpdateSkydome();
-
-    // 画面の演出(上下の黒帯・赤い点滅)
-    letterboxRatio_ = state.letterbox;
-    flashAlpha_ = state.warningFlash;
-    UpdateOverlaySprites();
-
-    // 演出が終わったら戦闘開始(カメラ・ボスの見た目は、戦闘開始時の状態にちょうど一致している)
-    return introduction_.IsFinished();
+    // Stateが所有するBossIntroductionを初期化
+    introduction.Begin(boss_->GetPosition(), startPose, endPose);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -418,16 +465,27 @@ void GameScene::BeginBattle() {
     flashAlpha_ = 0.0f;
     UpdateOverlaySprites();
 
+    // 被弾の検出は、戦闘開始時のHPを基準にする
+    lastPlayerHP_ = player_->GetHP();
+
+    // 体力バーを表示する(満タンの状態から始める)
+    showHpBars_ = true;
+    bossHpBar_.Reset(1.0f);
+    leftHandHpBar_.Reset(1.0f);
+    rightHandHpBar_.Reset(1.0f);
+    playerHpBar_.Reset(1.0f);
+
+    // 演出終了・スキップのどちらでも、ボスの見た目を戦闘開始状態へ確定する。
+    boss_->EndPresentation(player_->GetPosition());
+
     // プレイヤー追従カメラへ戻す(演出の終了位置と同じなので、見た目は途切れない)
     cameraManager_->SetType(GameCameraManager::Type::kNormal);
     cameraManager_->GetNormalCamera().SetTarget(player_.get());
     cameraManager_->GetNormalCamera().ClearLockOn();
     cameraManager_->Reset();
 
-    // ボスの Update() が見た目を戦闘中の状態にし、ここから攻撃待機を進める
+    // ボスの見た目を戦闘開始状態へ戻したうえで、操作を解禁する。
     player_->SetInputEnabled(true);
-
-    battleBannerTimer_ = kBattleBannerFrames;
 }
 
 void GameScene::UpdateBattle() {
@@ -446,15 +504,12 @@ void GameScene::UpdateBattle() {
     // ボスの更新(プレイヤーの方を向き、距離を保つ)と、当たり判定
     boss_->Update(player_->GetPosition());
     CheckCollisions();
+    UpdateDamageShake();
+    UpdateHpBars();
 
     // プレイヤーの更新後にカメラを更新(F1 でデバッグカメラ切り替え)
     cameraManager_->Update();
     UpdateSkydome();
-
-    // 戦闘開始の表示
-    if (battleBannerTimer_ > 0) {
-        --battleBannerTimer_;
-    }
 
     CheckGameResult();
 }
@@ -463,6 +518,29 @@ void GameScene::UpdateBattle() {
 // 画面の演出
 // ---------------------------------------------------------------------------------------------
 
+void GameScene::UpdateDamageShake() {
+    // プレイヤーのHPが減ったら、被弾として小さくカメラを揺らす。
+    // (無敵時間中の被弾はHPが減らないので、揺れない)
+    const int hp = player_->GetHP();
+    if (hp < lastPlayerHP_) {
+        cameraManager_->GetNormalCamera().Shake(
+            kDamageShakePosition, kDamageShakeRotation, kDamageShakeFrames);
+    }
+    lastPlayerHP_ = hp;
+}
+
+void GameScene::UpdateHpBars() {
+    const int bossMax = (std::max)(boss_->GetMaxHP(), 1);
+    const int playerMax = (std::max)(player_->GetMaxHP(), 1);
+
+    const int handMax = (std::max)(boss_->GetHandMaxHP(), 1);
+
+    bossHpBar_.Update(static_cast<float>(boss_->GetHP()) / static_cast<float>(bossMax));
+    leftHandHpBar_.Update(static_cast<float>(boss_->GetLeftHandHP()) / static_cast<float>(handMax));
+    rightHandHpBar_.Update(static_cast<float>(boss_->GetRightHandHP()) / static_cast<float>(handMax));
+    playerHpBar_.Update(static_cast<float>(player_->GetHP()) / static_cast<float>(playerMax));
+}
+
 void GameScene::UpdateOverlaySprites() {
     // 上の帯は上から、下の帯は下から、画面の内側へ滑り込む
     letterboxTop_->SetPosition({ 0.0f, -kLetterboxHeight * (1.0f - letterboxRatio_) });
@@ -470,81 +548,40 @@ void GameScene::UpdateOverlaySprites() {
     flashOverlay_->SetColor({ 1.0f, 0.05f, 0.05f, flashAlpha_ });
 }
 
-void GameScene::DrawIntroductionUI() {
-    // 仮UI(ImGui)。最終的にスプライトのUIへ置き換える場合は、この関数だけ差し替える。
-    const BossIntroduction::State &state = introduction_.GetState();
-    const ImGuiIO &io = ImGui::GetIO();
-    const float centerX = io.DisplaySize.x * 0.5f;
-    ImDrawList *draw = ImGui::GetForegroundDrawList();
+void GameScene::DrawIntroductionUI(const BossIntroduction::State &state) {
+    const float centerX = kScreenWidth * 0.5f;
 
-    // ---- WARNING ----
-    if (state.warningText > 0.01f) {
-        const float y = io.DisplaySize.y * 0.24f;
-        DrawTextCentered(
-            draw, "WARNING", centerX, y, 112.0f,
-            Rgba(255, 50, 50, state.warningText), Rgba(0, 0, 0, state.warningText * 0.8f));
-        DrawTextCentered(
-            draw, "A POWERFUL ENEMY APPROACHES", centerX, y + 128.0f, 30.0f,
-            Rgba(255, 255, 255, state.warningText), Rgba(0, 0, 0, state.warningText * 0.8f));
-    }
+    Sprite::PreDraw();
 
-    // ---- ボスの名前:左から滑り込んで現れる帯 ----
+    // ---- ボスの名前(咆哮のシェイク中):黒い帯と金色の線の上に、名前のテクスチャを左から滑り込ませる ----
     if (state.nameAlpha > 0.01f) {
-        const float bandTop = io.DisplaySize.y * 0.60f;
-        const float bandHeight = 150.0f;
-        const float a = state.nameAlpha;
+        const float a = Saturate(state.nameAlpha);
 
-        // 帯と、上下の細い金色の線
-        draw->AddRectFilled(
-            ImVec2(0.0f, bandTop), ImVec2(io.DisplaySize.x, bandTop + bandHeight),
-            Rgba(0, 0, 0, 0.6f * a));
-        draw->AddRectFilled(
-            ImVec2(0.0f, bandTop), ImVec2(io.DisplaySize.x, bandTop + 3.0f),
-            Rgba(230, 180, 70, a));
-        draw->AddRectFilled(
-            ImVec2(0.0f, bandTop + bandHeight - 3.0f), ImVec2(io.DisplaySize.x, bandTop + bandHeight),
-            Rgba(230, 180, 70, a));
-
-        // 名前と二つ名(左から滑り込む)
+        const float nameWidth = kBossNameSize.x * kBossNameScale;
+        const float nameHeight = kBossNameSize.y * kBossNameScale;
         const float slide = (1.0f - state.nameSlide) * -260.0f;
-        DrawTextCentered(
-            draw, kBossName, centerX + slide, bandTop + 22.0f, 76.0f,
-            Rgba(255, 255, 255, a), Rgba(0, 0, 0, a * 0.8f));
-        DrawTextCentered(
-            draw, kBossSubtitle, centerX + slide * 1.4f, bandTop + 108.0f, 28.0f,
-            Rgba(230, 190, 100, a), Rgba(0, 0, 0, a * 0.8f));
+        bossNameText_->SetPosition({
+            centerX + slide - nameWidth * 0.5f,
+            kNameBandTop + (kNameBandHeight - nameHeight) * 0.5f });
+        bossNameText_->SetColor({ 1.0f, 1.0f, 1.0f, a });
+        bossNameText_->Draw();
     }
 
     // ---- スキップの案内(下の黒帯の中) ----
     if (state.skipHint > 0.01f) {
-        const char *skipText = "ENTER : Skip";
-        const ImVec2 skipSize = ImGui::GetFont()->CalcTextSizeA(20.0f, FLT_MAX, 0.0f, skipText);
-        draw->AddText(
-            ImGui::GetFont(), 20.0f,
-            ImVec2(io.DisplaySize.x - skipSize.x - 28.0f, io.DisplaySize.y - kLetterboxHeight * 0.5f - skipSize.y * 0.5f),
-            Rgba(255, 255, 255, 0.8f * state.skipHint), skipText);
+        skipHint_->SetPosition({
+            kScreenWidth - kSkipHintSize.x - 28.0f,
+            kScreenHeight - kLetterboxHeight * 0.5f - kSkipHintSize.y * 0.5f });
+        skipHint_->SetColor({ 1.0f, 1.0f, 1.0f, 0.8f * Saturate(state.skipHint) });
+        skipHint_->Draw();
     }
-}
 
-void GameScene::DrawBattleBanner() {
-    const ImGuiIO &io = ImGui::GetIO();
-    ImDrawList *draw = ImGui::GetForegroundDrawList();
-
-    // 出た直後に素早く現れ、後半でゆっくり消える
-    const float remain = static_cast<float>(battleBannerTimer_) / static_cast<float>(kBattleBannerFrames);
-    const float elapsed = 1.0f - remain;
-    const float alpha = Saturate(elapsed / 0.1f) * Saturate(remain / 0.35f);
-    const float pop = 1.0f + 0.25f * (1.0f - Saturate(elapsed / 0.15f));
-
-    DrawTextCentered(
-        draw, "BATTLE START", io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.28f, 80.0f * pop,
-        Rgba(255, 235, 90, alpha), Rgba(0, 0, 0, alpha * 0.8f));
+    Sprite::PostDraw();
 }
 
 void GameScene::CheckCollisions() {
-    // ---- プレイヤーの弾 → ボスの各パーツ(XZ平面の円同士) ----
-    // 本体と各コアのうち、撃破されていないものが対象。
-    // コアが残っている間、本体はダメージを受けない(弾は当たって消える)
+    // ---- プレイヤーの弾 → ボスの攻撃可能パーツ(XZ平面の円同士) ----
+    // 両手との戦闘中は手、コア露出中は頭部兼コアだけが対象になる。
     if (!boss_->IsDead()) {
         const std::vector<BossPart *> parts = boss_->GetTargets();
 

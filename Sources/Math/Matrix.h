@@ -370,6 +370,18 @@ inline KamataEngine::Matrix4x4 MakeRotateZMatrix(float radian) {
 	return result;
 }
 
+inline KamataEngine::Matrix4x4 MakeRotateMatrix(const KamataEngine::Vector3 rotation) {
+
+	// 単位行列を基に作成する
+	KamataEngine::Matrix4x4 result = MakeIdentity<KamataEngine::Matrix4x4>();
+
+	result = Multiply(Multiply(
+			MakeRotateXMatrix(rotation.x), MakeRotateYMatrix(rotation.y)), MakeRotateZMatrix(rotation.z)
+	);
+
+	return result;
+}
+
 // アフィン変換行列を作成する
 inline KamataEngine::Matrix4x4 MakeAffineMatrix(
 	const KamataEngine::Vector3 &scale,

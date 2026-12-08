@@ -1,240 +1,239 @@
 #pragma once
-#include "AI/BehaviorTree.h"
 #include "KamataEngine.h"
-#include "BossBullet.h"
+
+#include "AI/BehaviorTree.h"
+
 #include "BossAppearance.h"
-#include "BossPart.h"
-#include "BossRings.h"
+#include "BossBody.h"
+#include "BossCore.h"
+#include "BossHand.h"
+#include "BossBullet.h"
 #include "Laser.h"
 
-#include <array>
-#include <random>
 #include <list>
 #include <memory>
+#include <random>
 #include <vector>
 
-// コアの攻撃の種類
-enum class BossCoreAttack {
-	kAimedFan, // 自機狙いの n-way 弾
-	kRing,     // 全方位の円形弾
-};
-
-// コア1つ分の設定(配置と攻撃)。コアの表は Boss.cpp の kCoreSpecs にある
-struct BossCoreSpec {
-	// 配置:ステージの中心を囲む円周上の位置を、角度で指定する
-	// (0度が +X、90度が +Z、反時計回り)。ボスは動かないので、ここに固定される
-	float angleDeg = 0.0f;
-
-	int maxHP = 20;
-
-	// 攻撃(連射:burst 回を burstGap フレーム間隔で撃ち、そのあと interval フレーム休む)
-	BossCoreAttack attack = BossCoreAttack::kAimedFan;
-	int interval = 120;      // 連射が終わってから、次の連射を始めるまでの休み(フレーム)
-	int startDelay = 0;      // 最初の攻撃までの待ち(フレーム)。コアごとにずらして撃たせる
-	int count = 3;           // 1回に撃つ弾数(n-way の n、または円形弾の数)
-	float spreadDeg = 12.0f; // n-way の弾と弾の間の角度
-	float speed = 0.5f;      // 弾の速さ
-	int burst = 1;           // 1回の連射で撃つ回数
-	int burstGap = 10;       // 連射の中の、撃つ間隔(フレーム)
-};
-
-// ボス(モデルは仮置きでプレイヤーのものを流用)
-//
-// ・「本体」と複数の「コア」が、ステージの中心を囲んで等間隔(三つ巴)に固定されている(動かない)
-// ・各パーツは、その場でプレイヤーの方を向く
-// ・各コアが、それぞれ自分のパターンで連射する(本体はコアが残っている間は攻撃しない)
-// ・コアが1つだけ残ると、そのコアは休みが短くなって攻撃が速まる
-// ・コアがすべて壊れるまで、本体にはダメージが通らない。壊れると本体が攻撃を始める
-// ・本体の攻撃はビヘイビアツリーで切り替える(本体の体力が半分を切ると行動が変わる)
+// ボス本体(頭部兼コア)の攻撃パターン
 class Boss {
 public:
-	// コアの数(Boss.cpp の kCoreSpecs の行数と合わせる)
-	static constexpr int kCoreCount = 2;
+    Boss() = default;
+    ~Boss() = default;
+    Boss(const Boss &) = delete;
+    Boss &operator=(const Boss &) = delete;
 
-	Boss() = default;
-	~Boss() = default;
+    void Initialize(
+        KamataEngine::Model *bodyModel,
+        KamataEngine::Model *coreModel,
+        KamataEngine::Model *leftHandModel,
+        KamataEngine::Model *rightHandModel,
+        KamataEngine::Model *laserModel,
+        KamataEngine::Model *bulletModel,
+        const KamataEngine::Vector3 &arenaCenter,
+        float arenaRadius);
 
-	// ツリーのラムダが this を持つので、コピーは禁止する
-	Boss(const Boss &) = delete;
-	Boss &operator=(const Boss &) = delete;
+    void Update(const KamataEngine::Vector3 &targetPosition);
+    void Draw(const KamataEngine::Camera &camera);
 
-	// 初期化(arenaCenter・arenaRadius は円形ステージの中心と半径。
-	// 本体とコアは、ステージの中心からの決まった位置に置かれる)
-	//   bodyModel    : 本体(中央の立方体。自転する)
-	//   ringModels   : 本体を囲む輪のモデル(外側 → 内側の順。三角錐の輪・立方体の輪など)
-	//   coreModels   : 分身体(コア)ごとのモデル(目玉・手など)。kCoreSpecs と同じ並び
-	void Initialize(
-		KamataEngine::Model *bodyModel,
-		const std::array<KamataEngine::Model *, BossRings::kRingCount> &ringModels,
-		const std::array<KamataEngine::Model *, kCoreCount> &coreModels,
-		KamataEngine::Model *laserModel,
-		KamataEngine::Model *bulletModel,
-		const KamataEngine::Vector3 &arenaCenter,
-		float arenaRadius
-	);
+    // 登場演出用。攻撃AIと弾の移動は進めず、パーツの見た目とレーザーだけ更新する。
+    void UpdatePresentation(
+        const KamataEngine::Vector3 &targetPosition,
+        const BossAppearance &appearance);
+    void EndPresentation(const KamataEngine::Vector3 &targetPosition);
 
-	// 更新(targetPosition は狙う相手=プレイヤーの位置)
-	void Update(const KamataEngine::Vector3 &targetPosition);
+    const Laser *FireDemoLaser();
+    void ClearAttacks();
 
-	// チュートリアル・登場演出用。攻撃は進めず、パーツの向きと見た目(appearance の状態)だけを更新する
-	// (発射済みのレーザーの更新は行う。Update() を呼ぶと、見た目は戦闘中の状態へ戻る)
-	void UpdatePresentation(
-		const KamataEngine::Vector3 &targetPosition,
-		const BossAppearance &appearance);
+    bool IsDead() const { return core_.IsDead(); }
+    int GetHP() const { return core_.GetHP(); }
+    int GetMaxHP() const { return core_.GetMaxHP(); }
 
-	// チュートリアル用:自機を通るレーザーを1本撃つ。撃ったレーザーを返す
-	// (UpdatePresentation で狙う相手の位置を渡してから呼ぶ)
-	const Laser *FireDemoLaser();
+    int GetAliveHandCount() const;
 
-	// 発射済みのレーザー・弾をすべて消す
-	void ClearAttacks();
-	void Draw(const KamataEngine::Camera &camera);
+    // 体力バー用。手の体力(破壊済みは 0)。手が復活するときは、満タンに戻る。
+    int GetLeftHandHP() const { return leftHand_.GetHP(); }
+    int GetRightHandHP() const { return rightHand_.GetHP(); }
+    int GetHandMaxHP() const { return leftHand_.GetMaxHP(); }
+    bool AreHandsDestroyed() const { return GetAliveHandCount() == 0; }
 
-	// 撃破されたか(本体の体力が尽きたら撃破)
-	bool IsDead() const {
-		return body_.IsDead();
-	}
+    // 旧Scene側との一時的な互換用。意味は「生きている手の数」。
+    int GetAliveCoreCount() const { return GetAliveHandCount(); }
+    bool AreCoresDestroyed() const { return AreHandsDestroyed(); }
 
-	// 本体の体力
-	int GetHP() const {
-		return body_.GetHP();
-	}
+    // 現在ダメージを与えられるパーツのみ返す。
+    std::vector<BossPart *> GetTargets();
+    std::vector<BossPart *> GetLockOnTargets();
 
-	int GetMaxHP() const {
-		return body_.GetMaxHP();
-	}
+    // ボスの基準位置(塔の根元の中心・地面)。アリーナの円の内側、+Z側の縁寄りにある。
+    // 登場演出で身体が上空/地下にあっても変わらない。
+    const KamataEngine::Vector3 &GetPosition() const { return bossBase_; }
 
-	// 生き残っているコアの数。0 になると、本体にダメージが通るようになる
-	int GetAliveCoreCount() const;
-
-	bool AreCoresDestroyed() const {
-		return GetAliveCoreCount() == 0;
-	}
-
-	// 弾の当たり判定の対象(本体とコアのうち、撃破されていないもの。本体、コアの順に並ぶ)
-	// ダメージを与えるときは、各パーツの OnHit を呼ぶ(本体は無敵の間はダメージを受けない)
-	std::vector<BossPart *> GetTargets();
-
-	// ロックオンで狙える対象(ダメージを与えられるもの)
-	// コアが残っている間はコアだけ。コアがすべて壊れると本体が加わる
-	std::vector<BossPart *> GetLockOnTargets();
-
-	// 本体の位置(固定)
-	const KamataEngine::Vector3 &GetPosition() const {
-		return position_;
-	}
-
-	// 攻撃(プレイヤーとの当たり判定で使用)
-	const std::list<std::unique_ptr<Laser>> &GetLasers() const {
-		return lasers_;
-	}
-
-	std::list<std::unique_ptr<BossBullet>> &GetBullets() {
-		return bullets_;
-	}
+    const std::list<std::unique_ptr<Laser>> &GetLasers() const { return lasers_; }
+    std::list<std::unique_ptr<BossBullet>> &GetBullets() { return bullets_; }
 
 private:
-	// 本体の体力が半分以下か(行動が変わる)
-	bool IsEnraged() const {
-		return body_.GetHP() * 2 <= body_.GetMaxHP();
-	}
+    enum class Phase {
+        kHands,       // 手がコアを守っている
+        kCore,        // コア露出中
+        kSecondHands, // HP半分以下で手が復活
+        kDead,
+    };
 
-	// 行動の木を組み立てる
-	void BuildBehaviorTree();
+    void BuildBehaviorTree();
+    void UpdatePhase();
+    void BeginSecondHandPhase();
+    void InitializeHands();
+    void ConfigureHandFollow();
+    void UpdateBob();
+    void UpdateHitShake();
+    void UpdateParts();
+    void UpdateHandAttacks();
+    void UpdateLasers();
+    void UpdateBullets();
 
-	// 本体とコアを、プレイヤーの方へ向けて、無敵状態と見た目(appearance_)を更新する
-	void UpdateParts();
+    // ---- 身体の向きと、パーツ配置の座標変換 ----
+    // 身体の向き(Y軸回転)。基準の向き + 演出で加える回転。
+    float BodyYaw() const { return kBodyYaw + appearance_.bodyRotation.y; }
+    // 身体を回したとき、塔の根元の中心が動かないよう、身体の原点を補正するずれ(ワールド座標)。
+    KamataEngine::Vector3 BodyOriginShift() const;
+    // 「塔の根元の中心」基準のワールド向きの配置を、身体の原点基準のローカル座標へ変換する。
+    // (BossCore / BossHand は、ローカル座標を身体のYaw分だけ回してから足すため、その逆回転を掛ける)
+    KamataEngine::Vector3 ToBodyLocal(const KamataEngine::Vector3 &fromBase) const;
 
-	// レーザーの更新と、消えたレーザーの削除
-	void UpdateLasers();
+    bool IsEnraged() const { return core_.GetHP() * 2 <= core_.GetMaxHP(); }
 
-	// 各コアの攻撃(生きているコアが、それぞれ自分の間隔・パターンで撃つ)
-	void UpdateCoreAttacks();
-
-	// 攻撃。origin は弾の発射位置
-	void FireSlash();                                                              // レーザー(本体)。自機を通る直線を、ランダムな角度で撃つ
-	float NextSlashAngleDeg();                                                     // 次に撃つレーザーの角度(度)。前回と十分に違う角度を選ぶ
-	void FireAimedFan(const KamataEngine::Vector3 &origin, int wayCount, float spreadDeg, float speed);
-	// 全方位に count 発を等間隔で撃つ(offsetDeg は最初の弾の角度)。offsetDeg は変更しない
-	void FireRadial(const KamataEngine::Vector3 &origin, int count, float speed, float offsetDeg);
-	// 円形弾:撃つたびに、弾と弾の間の半分だけ回して、隙間の位置を変える
-	void FireRing(const KamataEngine::Vector3 &origin, int count, float speed, float &offsetDeg);
-	// 渦巻き弾:撃つたびに stepDeg ずつ回す。連続して撃つと、渦を巻く
-	void FireSpiral(const KamataEngine::Vector3 &origin, int arms, float speed, float stepDeg, float &offsetDeg);
+    void FireSlash();
+    float NextSlashAngleDeg();
+    void FireAimedFan(const KamataEngine::Vector3 &origin, int wayCount, float spreadDeg, float speed);
+    void FireRadial(const KamataEngine::Vector3 &origin, int count, float speed, float offsetDeg);
+    void FireRing(const KamataEngine::Vector3 &origin, int count, float speed, float &offsetDeg);
+    void FireSpiral(const KamataEngine::Vector3 &origin, int arms, float speed, float stepDeg, float &offsetDeg);
 
 private:
-	// 本体の位置(固定)
-	KamataEngine::Vector3 position_{ 0.0f, 0.0f, 0.0f };
+    // モデルポインタ(手の復活時にも再利用する)
+    KamataEngine::Model *bodyModel_ = nullptr;
+    KamataEngine::Model *coreModel_ = nullptr;
+    KamataEngine::Model *leftHandModel_ = nullptr;
+    KamataEngine::Model *rightHandModel_ = nullptr;
+    KamataEngine::Model *laserModel_ = nullptr;
+    KamataEngine::Model *bulletModel_ = nullptr;
 
-	// パーツ:本体と、散らばったコア
-	struct Core {
-		BossPart part;
-		BossCoreSpec spec;
-		int attackTimer = 0;         // 次に撃つまでの残りフレーム
-		int shotsLeft = 1;           // いまの連射で、残り何回撃つか
-		float ringOffsetDeg_ = 0.0f; // 円形弾の角度のずらし(コアごとに持つ)
-	};
+    BossBody body_;
+    BossCore core_;
+    BossHand leftHand_;
+    BossHand rightHand_;
 
-	BossPart body_;
-	std::array<Core, kCoreCount> cores_;
-	BossRings rings_; // 本体を囲む輪(演出のみ)
+    BossAppearance appearance_{};
+    KamataEngine::Vector3 arenaCenter_{};
+    KamataEngine::Vector3 bossBase_{}; // 塔の根元の中心(アリーナの外側)
+    float arenaRadius_ = 0.0f;
+    KamataEngine::Vector3 targetPosition_{};
+    Phase phase_ = Phase::kHands;
+    bool hasEnteredSecondHandPhase_ = false;
+    bool isPresentation_ = false;
 
-	// 見た目の状態(戦闘中は初期値のまま。登場演出のときだけ UpdatePresentation で変わる)
-	BossAppearance appearance_;
+    // ---- モデルのサイズ感 ----
+    // 各OBJは「同じ縮尺」で作られている(Blender上の実寸)。
+    //   bossBody : 高さ約12(Y -1.3〜10.5)、根元は約2x2.4、上部のバンドで幅約5.7
+    //   bossCore : 直径約1.2(正二十面体)
+    //   bossHand : 幅約1.0
+    // 縮尺が揃っていないと大きさの比が崩れるため、3パーツとも同じ倍率を掛ける。
+    static constexpr float kModelScale = 3.0f;
+    static constexpr float kBodyScale = kModelScale;
+    static constexpr float kCoreScale = kModelScale;
+    static constexpr float kHandScale = 5.0f;
 
-	// モデル(攻撃用)
-	KamataEngine::Model *laserModel_ = nullptr;
-	KamataEngine::Model *bulletModel_ = nullptr;
+    // 当たり判定の半径(モデル半径 × 倍率)
+    static constexpr float kCoreRadius = 1.9f; // コア半径 約0.62 × 3
+    static constexpr float kHandRadius = 1.5f; // 手の半径 約0.5 × 3
+    static constexpr int kCoreMaxHP = 100;
+    static constexpr int kHandMaxHP = 30;
 
-	// 狙う相手(毎フレーム Update で更新される)
-	KamataEngine::Vector3 targetPosition_{ 0.0f, 0.0f, 0.0f };
+    // ---- 身体の向き ----
+    // bossBody.obj は幅の広い方向が X、狭い方向が Z。そのままだと向きが 90° ずれて見えるため、
+    // Y軸まわりに kBodyYaw だけ回して正面を自機側(-Z)へ向ける。
+    // 逆向きに見える場合は、符号を反転(-π/2)してください。
+    static constexpr float kBodyYaw = -1.57079633f;
 
-	// 円形ステージ
-	KamataEngine::Vector3 arenaCenter_{ 0.0f, 0.0f, 0.0f };
-	float arenaRadius_ = 45.0f;
+    // bossBody.obj は、根元の中心が原点から X = -0.73 ずれている(上へ行くほど -X へ傾く)。
+    // 回転後も根元の中心が基準位置に来るよう、BodyOriginShift() で身体の原点を補正する。
+    static constexpr float kBodyModelPivotX = -1.5f;
 
-	// 本体:体力、見た目の大きさ、当たり判定の半径(仮モデルを kBodyScale 倍にしている)
-	static constexpr int kBodyMaxHP = 100;
-	static constexpr float kBodyScale = 3.0f;
-	static constexpr float kBodyRadius = 3.0f;
+    // ---- ボスの置き場所 ----
+    // 塔はアリーナの円の内側、+Z 側の縁寄りに立たせる。コアは塔の手前(円の中心側)に浮かぶので、
+    // 自機は円の内側からコアを真正面に見て攻撃できる。
+    //   コアの位置      = 円周から kCoreRingInset だけ内側(円周 40 なら半径 27)
+    //   塔の根元の背面  = コアよりさらに奥 約9.7(= 6.5 + 根元の奥行き約3.2) → 半径 約36.7
+    // ステージ縁のランタン(円周上、幅約3・奥行約1.7 → 内縁は円周 -0.9 ほど)に塔の根元が
+    // かからないよう、kCoreRingInset は 11 以上にしておく。
+    static constexpr float kCoreRingInset = 15.0f;
 
-	// コア:見た目の大きさと当たり判定の半径(体力・配置・攻撃はコアごとの表で決める)
-	static constexpr float kCoreScale = 1.5f;
-	static constexpr float kCoreRadius = 1.5f;
+    // コア・手の配置(「塔の根元の中心」を原点とするローカル座標。-Z が自機側 = 正面)
+    // 塔の根元は半径 約3.6 なので、その手前にコア、左右に手が浮かぶ。
+    static constexpr float kCoreOffsetX = 0.0f;
+    static constexpr float kCoreOffsetY = -0.8f;
+    static constexpr float kCoreOffsetZ = -1.0f;
+    static constexpr float kCoreYaw = 1.5707963f;        // コアの初期Y軸回転(ラジアン)。
 
-	// 見た目だけ浮かせる高さ(0 にすると地面の高さに置く。当たり判定の位置は変わらない)
-	static constexpr float kBodyHoverHeight = BossAppearance::kBodyHover;
-	static constexpr float kCoreHoverHeight = BossAppearance::kCoreHover;
+    static constexpr float kHandOffsetX = 5.5f;
+    static constexpr float kHandOffsetY = 1.6f;
+    static constexpr float kHandOffsetZ = -10.0f;
 
-	// 戦闘開始から攻撃を始めるまでの待ち時間
-	static constexpr int kStartDelayFrames = 90;
-	int startDelay_ = kStartDelayFrames;
+    // ---- 上下のゆらぎ(Sin波)----
+    // コア露出中(Phase::kCore)以外は、身体と両手が縦にゆっくり揺れる。
+    // 手は身体に付いているので、身体の揺れに合わせて動く。そこへ手ごとの揺れを足して、位相をずらす。
+    static constexpr float kBobPeriodSeconds = 3.0f;  // 1往復の長さ(秒)
+    static constexpr float kBodyBobAmplitude = 0.6f;  // 身体の振れ幅(ワールド距離)
+    static constexpr float kHandBobAmplitude = 0.4f;  // 手の振れ幅(身体の揺れに足す)
+    static constexpr float kLeftHandBobPhase = 1.0f;  // 左手の位相のずれ(ラジアン)
+    static constexpr float kRightHandBobPhase = 2.0f; // 右手の位相のずれ(ラジアン)
+    static constexpr float kBobBlendPerFrame = 0.03f; // 揺れの入り・切りの滑らかさ(大きいほど素早い)
 
-	// コアがすべて壊れてから、本体が攻撃を始めるまでの待ち時間(一息つける時間)
-	static constexpr int kBodyAttackDelayFrames = 60;
-	int bodyAttackDelay_ = kBodyAttackDelayFrames;
+    // ---- コア被弾時の小刻みな揺れ ----
+    // コアがダメージを受けるたびに、身体(に付いているコア)が横方向に小刻みに震える。
+    // 当たり続けている間は、震えが続く。
+    static constexpr int kHitShakeFrames = 12;        // 1回の被弾で震える長さ(フレーム)
+    static constexpr float kHitShakeAmplitude = 0.25f; // 震えの大きさ(ワールド距離)
+    static constexpr float kHitShakeSpeedX = 2.4f;     // 震えの速さ(ラジアン/フレーム。大きいほど細かい)
+    static constexpr float kHitShakeSpeedZ = 1.7f;
 
-	// コアが1つだけ残ったとき、連射の休みを何倍にするか(1 より小さいほど攻撃が速まる)
-	static constexpr float kLastCoreRestScale = 0.7f;
+    // ---- 手のプレイヤー追従 ----
+    static constexpr float kHandFollowDistance = 16.0f;  // プレイヤーとの距離(この距離で止まる)
+    static constexpr float kHandFollowSideAngle = 0.5f;  // ボス方向から左右へ開く角度(ラジアン)
+    static constexpr float kHandFollowSpeed = 0.15f;     // 追う速さ(プレイヤーの speed_ 0.3 より遅くする)
+    static constexpr float kHandFollowSlowRadius = 6.0f; // 目標に近づいたら減速を始める距離
 
-	// レーザーの設定
-	static constexpr float kSlashWidth = 2.0f;     // レーザーの幅
-	static constexpr int kSlashWarningFrames = 40; // 予告線の長さ(フレーム)
-	static constexpr int kSlashExtendFrames = 10;  // 端から端まで伸びるフレーム数
-	static constexpr int kSlashStayFrames = 60;    // 伸びきった後に跡が残るフレーム数
-	static constexpr float kSlashMargin = 10.0f;   // レーザーの始点を、ステージの外へどれだけ離すか
-	static constexpr float kSlashMinAngleDiffDeg = 35.0f; // 前回のレーザーとの、最低限の角度の差(度)
-	float lastSlashAngleDeg_ = 0.0f;               // 前回のレーザーの角度(度)
-	std::mt19937 rng_{ std::random_device{}() };   // レーザーの角度を決める乱数
+    static constexpr float kLeftHandYaw = 2.25f;
+    static constexpr float kRightHandYaw = 1.0f;
 
-	// 本体の円形弾・渦巻き弾の角度のずらし(撃つたびに回して、隙間を変える)
-	float ringOffsetDeg_ = 0.0f;
-	float spiralOffsetDeg_ = 0.0f;
+    static constexpr int kStartDelayFrames = 90;
+    static constexpr int kCoreAttackDelayFrames = 60;
+    static constexpr int kSecondHandHPThreshold = kCoreMaxHP / 2;
+    int lastCoreHP_ = 0;     // 前のフレームのコアHP(減ったら被弾)
+    int hitShakeTimer_ = 0;  // 被弾の震えの残りフレーム
+    float bobTimer_ = 0.0f;  // Sin波の進み(ラジアン)
+    float bobWeight_ = 0.0f; // 揺れの強さ(0 = 止まる、1 = 揺れる)
+    int startDelay_ = kStartDelayFrames;
+    int coreAttackDelay_ = kCoreAttackDelayFrames;
 
-	// 発射した攻撃
-	std::list<std::unique_ptr<Laser>> lasers_;
-	std::list<std::unique_ptr<BossBullet>> bullets_;
+    // 手の自機狙い弾幕。左右で発射タイミングをずらす。
+    static constexpr int kHandAttackInterval = 100;
+    int leftHandAttackTimer_ = 20;
+    int rightHandAttackTimer_ = 70;
 
-	// 行動の木
-	BT::NodePtr behaviorTree_;
+    static constexpr float kSlashWidth = 2.0f;
+    static constexpr int kSlashWarningFrames = 40;
+    static constexpr int kSlashExtendFrames = 10;
+    static constexpr int kSlashStayFrames = 60;
+    static constexpr float kSlashMargin = 10.0f;
+    static constexpr float kSlashMinAngleDiffDeg = 35.0f;
+    float lastSlashAngleDeg_ = 0.0f;
+    std::mt19937 rng_{ std::random_device{}() };
+
+    float ringOffsetDeg_ = 0.0f;
+    float spiralOffsetDeg_ = 0.0f;
+    std::list<std::unique_ptr<Laser>> lasers_;
+    std::list<std::unique_ptr<BossBullet>> bullets_;
+    BT::NodePtr behaviorTree_;
 };
