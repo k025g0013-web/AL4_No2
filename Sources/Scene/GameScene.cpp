@@ -5,6 +5,8 @@
 #include "GameState/BattleState.h"
 
 #include "Asset/AssetManager.h"
+#include "Audio/SeManager.h"
+#include "Audio/BgmManager.h"
 #include "Camera/GameCameraManager.h"
 #include "Objects/Stage/Stage.h"
 #include "Objects/Boss/Boss.h"
@@ -85,7 +87,11 @@ namespace {
 } // namespace
 
 GameScene::GameScene() = default;
-GameScene::~GameScene() = default;
+GameScene::~GameScene() {
+    // 咆哮の途中でリトライ・タイトルへ戻っても、次の画面に鳴り残らないようにする
+    SeManager::Stop(Se::kBossRoar);
+    SeManager::Stop(Se::kImpact);
+}
 
 void GameScene::Initialize() {
     isGameOver_ = false;
@@ -347,6 +353,7 @@ void GameScene::UpdateLockOn(int cycleDirection, bool useTrainingTargets) {
     }
 
     // ロックオン対象の選択・切り替え
+    const BossPart *previousTarget = lockOn_->GetTarget();
     lockOn_->Update(
         candidates,
         player_->GetPosition(),
@@ -354,6 +361,11 @@ void GameScene::UpdateLockOn(int cycleDirection, bool useTrainingTargets) {
         canOperate && input->TriggerKey(DIK_TAB),
         canOperate ? cycleDirection : 0
     );
+
+    // 新しく対象をロックした・対象が切り替わったときに鳴らす(ロック解除では鳴らさない)
+    if (lockOn_->GetTarget() != nullptr && lockOn_->GetTarget() != previousTarget) {
+        SeManager::Play(Se::kTargetLock);
+    }
 
     // 選択した対象をカメラへ反映
     if (const BossPart *target = lockOn_->GetTarget()) {
@@ -399,6 +411,7 @@ int GameScene::CheckTutorialHits() {
 
             if (dx * dx + dz * dz <= radius * radius) {
                 target.PlayHitFlash();
+                SeManager::Play(Se::kBossDamage); // 的に当たった手ごたえ
                 bullet->OnHit();
                 ++hitCount;
                 break;
@@ -449,6 +462,8 @@ void GameScene::BeginBossIntroduction(BossIntroduction &introduction) {
 // ---------------------------------------------------------------------------------------------
 
 void GameScene::BeginBattle() {
+    // 戦闘の BGM
+    BgmManager::Play(Bgm::kBattle, 0.5f);
 
     // チュートリアル・演出中に発射した弾やレーザーが、戦闘開始直後に当たらないようにする
     player_->ClearBullets();
@@ -604,7 +619,10 @@ void GameScene::CheckCollisions() {
                 const float radius = bullet->GetRadius() + part->GetRadius();
 
                 if (dx * dx + dz * dz <= radius * radius) {
-                    part->OnHit(1);
+                    // ダメージが入ったときだけ鳴らす(無敵で弾かれたときは鳴らさない)
+                    if (part->OnHit(1)) {
+                        SeManager::Play(Se::kBossDamage);
+                    }
                     bullet->OnHit();
                     break;
                 }

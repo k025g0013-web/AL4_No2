@@ -1,5 +1,6 @@
 #include "Boss.h"
 #include "Math/Matrix.h"
+#include "Audio/SeManager.h"
 
 #include <algorithm>
 #include <cassert>
@@ -528,6 +529,7 @@ void Boss::FireSlash() {
 
 void Boss::FireAimedFan(const Vector3 &origin, int wayCount, float spreadDeg, float speed) {
     if (wayCount <= 0) return;
+    SeManager::Play(Se::kBossShot);
     // 発射位置は、origin(手・コアの中心)の XZ に、プレイヤーと同じ高さ(Y)を合わせる。
     // 弾は常にプレイヤーの高さを水平に飛ぶ(空中を降りてくる弾がなく、当たり判定の見た目とそろう)
     const Vector3 spawn = { origin.x, targetPosition_.y, origin.z };
@@ -543,6 +545,7 @@ void Boss::FireAimedFan(const Vector3 &origin, int wayCount, float spreadDeg, fl
 
 void Boss::FireRadial(const Vector3 &origin, int count, float speed, float offsetDeg) {
     if (count <= 0) return;
+    SeManager::Play(Se::kBossShot);
     // 発射位置の高さは、プレイヤーと同じ(FireAimedFan と同じ)
     const Vector3 spawn = { origin.x, targetPosition_.y, origin.z };
     for (int i = 0; i < count; ++i) {

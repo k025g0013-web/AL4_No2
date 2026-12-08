@@ -3,12 +3,17 @@
 #include "Objects/Player/Player.h"
 #include "Objects/Boss/Boss.h"
 #include "Camera/GameCameraManager.h"
+#include "Audio/SeManager.h"
+#include "Audio/BgmManager.h"
 
 #include "KamataEngine.h"
 
 using namespace KamataEngine;
 
 void BossIntroductionState::Initialize(GameScene &scene) {
+    // 登場演出(咆哮)の間は、BGM を止める。戦闘が始まったら、戦闘の BGM が入る
+    BgmManager::Stop();
+
     scene.BeginBossIntroduction(introduction_);
 }
 
@@ -22,6 +27,9 @@ void BossIntroductionState::Update(GameScene &scene) {
 
     // ENTER でスキップ
     if (input->TriggerKey(DIK_RETURN)) {
+        // 咆哮・衝撃音の途中でスキップしたら、止める
+        SeManager::Stop(Se::kBossRoar);
+        SeManager::Stop(Se::kImpact);
         RequestGameStateChange(GameStateType::kBattle);
         return;
     }
@@ -30,6 +38,19 @@ void BossIntroductionState::Update(GameScene &scene) {
     introduction_.Update();
 
     const BossIntroduction::State &state = introduction_.GetState();
+
+    // 着地の衝撃音(身体は大きく、手は小さめに。カメラシェイクと同じタイミング)
+    if (state.bodyLanded) {
+        SeManager::Play(Se::kImpact);
+    }
+    if (state.handLanded) {
+        SeManager::Play(Se::kImpact, 0.5f);
+    }
+
+    // 咆哮
+    if (state.roarStarted) {
+        SeManager::Play(Se::kBossRoar);
+    }
 
     // カメラの更新
     scene.cameraManager_->GetNormalCamera().SetPose(

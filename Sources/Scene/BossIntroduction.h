@@ -20,6 +20,9 @@ public:
 		float nameAlpha = 0.0f;    // ボスの名前の濃さ(0〜1)
 		float nameSlide = 1.0f;    // ボスの名前が滑り込む進み具合(0 → 1)
 		float skipHint = 0.0f;     // 「ENTER でスキップ」の濃さ(0〜1)
+		bool roarStarted = false;  // 咆哮が始まったフレームだけ true(SE を鳴らす合図)
+		bool bodyLanded = false;   // ボスの身体が着地したフレームだけ true(衝撃音の合図)
+		bool handLanded = false;   // ボスの手(左右どちらか)が着地したフレームだけ true(衝撃音の合図)
 	};
 
 	// 演出の長さ(秒)

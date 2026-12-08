@@ -215,6 +215,8 @@ xcopy "$(ProjectDir)..\External\KamataEngine\shaders" "$(ProjectDir)Resources\En
   <ItemGroup>
     <ClInclude Include="Sources\AI\BehaviorTree.h" />
     <ClInclude Include="Sources\Asset\AssetManager.h" />
+    <ClInclude Include="Sources\Audio\BgmManager.h" />
+    <ClInclude Include="Sources\Audio\SeManager.h" />
     <ClInclude Include="Sources\Camera\GameCamera.h" />
     <ClInclude Include="Sources\Camera\GameCameraManager.h" />
     <ClInclude Include="Sources\Camera\GameDebugCamera.h" />

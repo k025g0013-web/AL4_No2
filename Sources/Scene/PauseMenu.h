@@ -2,6 +2,7 @@
 #include "KamataEngine.h"
 
 #include "Asset/AssetManager.h"
+#include "Audio/SeManager.h"
 #include "Math/Easing.h"
 
 #include <algorithm>
@@ -102,6 +103,7 @@ public:
         }
         if (move != 0) {
             selected_ = (selected_ + move + kItemCount) % kItemCount;
+            SeManager::Play(Se::kMenuSelect);
 
             // カーソルは、いまの位置から滑らかに動く
             cursorStartY_ = cursorY_;
@@ -145,6 +147,7 @@ public:
 
 private:
     void Decide(Result result) {
+        SeManager::Play(Se::kMenuDecide);
         result_ = result;
         // 再開のときは、その場で閉じる。リトライ・タイトルは、シーンが切り替わるまで開いたままにする
         if (result == Result::kResume) {

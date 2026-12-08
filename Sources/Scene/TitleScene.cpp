@@ -2,6 +2,8 @@
 
 #include "Asset/AssetManager.h"
 #include "Math/Easing.h"
+#include "Audio/SeManager.h"
+#include "Audio/BgmManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +15,9 @@ TitleScene::~TitleScene() = default;
 
 // 初期化
 void TitleScene::Initialize() {
+    // タイトルの BGM(ゲームへ進んでも、チュートリアルの間は途切れず続く)
+    BgmManager::Play(Bgm::kTitle);
+
     InitializeObjects();
     InitializeSprites();
 }
@@ -45,7 +50,7 @@ void TitleScene::InitializeSprites() {
 
     // タイトルロゴ
     titleLogo_ = std::unique_ptr<Sprite>(Sprite::Create(logoHandle, { 405.0f, kLogoBaseY }));
-    titleLogo_->SetSize({ 470.0f, 178.0f });
+    titleLogo_->SetSize({ 1002.0f, 178.0f });
 
     // メニュー
     titleMenu_ = std::unique_ptr<Sprite>(Sprite::Create(menuHandle, { kMenuX, kMenuY }));
@@ -88,6 +93,8 @@ void TitleScene::HandleInput() {
         selectedItem_ =
             selectedItem_ == MenuItem::kStart ? MenuItem::kExit : MenuItem::kStart;
 
+        SeManager::Play(Se::kMenuSelect);
+
         // カーソル移動開始
         StartCursorMove();
     }
@@ -95,6 +102,8 @@ void TitleScene::HandleInput() {
     // 決定
     if (input->TriggerKey(DIK_RETURN) ||
         input->TriggerKey(DIK_SPACE)) {
+
+        SeManager::Play(Se::kMenuDecide);
 
         switch (selectedItem_) {
         case MenuItem::kStart:
@@ -118,7 +127,7 @@ void TitleScene::UpdateTitleLogo() {
     ) * kLogoAmplitude;
 
     // 位置更新
-    titleLogo_->SetPosition({ 405.0f, kLogoBaseY + offsetY });
+    titleLogo_->SetPosition({ 139.0f, kLogoBaseY + offsetY });
 }
 
 // カーソルの動き初期化
