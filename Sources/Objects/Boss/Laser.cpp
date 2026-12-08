@@ -1,5 +1,6 @@
 #include "Laser.h"
 #include "Math/Matrix.h"
+#include "Audio/SeManager.h"
 
 #include <algorithm>
 #include <cassert>
@@ -38,6 +39,9 @@ void Laser::Initialize(
 	delayTimer_ = params_.delay;
 	time_ = 0;
 	phase_ = (delayTimer_ > 0) ? Phase::kWarning : Phase::kActive;
+	if (phase_ == Phase::kActive) {
+		SeManager::Play(Se::kBossLaser); // 予告線なしで、すぐ実体化する場合
+	}
 
 	worldTransform_.Initialize();
 	UpdateTransform();
@@ -55,6 +59,7 @@ void Laser::Update() {
 			return;
 		}
 		phase_ = Phase::kActive;
+		SeManager::Play(Se::kBossLaser); // 予告線が終わり、当たり判定が出る瞬間
 	}
 
 	// 実体化後:設定の切り替え → 角度・長さ・設置点の更新

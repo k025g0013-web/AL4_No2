@@ -2,6 +2,8 @@
 #include "ClearScene.h"
 
 #include "Asset/AssetManager.h"
+#include "Audio/SeManager.h"
+#include "Audio/BgmManager.h"
 
 #include <cmath>
 #include <numbers>
@@ -10,6 +12,7 @@ using namespace KamataEngine;
 
 // 初期化
 void ClearScene::Initialize() {
+    BgmManager::Play(Bgm::kClear);
     InitializeObjects();
     InitializeSprites();
 }
@@ -51,6 +54,7 @@ void ClearScene::InitializeSprites() {
 void ClearScene::Update() {
     // スペースキーでタイトルへ
     if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
+        SeManager::Play(Se::kMenuDecide);
         RequestSceneChange(SceneType::kTitle);
     }
 

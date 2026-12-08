@@ -209,8 +209,19 @@ void BossIntroduction::Begin(
 }
 
 void BossIntroduction::Update() {
+	const float previousTime = time_;
 	time_ = (std::min)(time_ + kFrameSeconds, kDuration);
 	state_ = Evaluate(time_);
+
+	// 咆哮・着地の瞬間(カメラシェイクが始まる瞬間と同じ)を、そのフレームだけ知らせる
+	const auto crossed = [&](float eventTime) {
+		return previousTime < eventTime && time_ >= eventTime;
+	};
+	state_.roarStarted = crossed(kCloseUpArrive);
+	state_.bodyLanded = crossed(kBodyStart + kBodyFallTime);
+	state_.handLanded =
+		crossed(kLeftHandStart + kHandFallTime) ||
+		crossed(kRightHandStart + kHandFallTime);
 }
 
 BossIntroduction::State BossIntroduction::Evaluate(float time) const {

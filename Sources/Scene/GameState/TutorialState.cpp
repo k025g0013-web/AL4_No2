@@ -6,6 +6,7 @@
 #include "Objects/Boss/Boss.h"
 #include "Objects/Player/LockOn.h"
 #include "Objects/Player/Player.h"
+#include "Audio/SeManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,14 @@ namespace {
     constexpr Vector2 kTextSize{ 620.0f, 246.0f };
     constexpr float kMarkSize = 34.0f;
     constexpr float kRowGap = 49.2f;
+
+// ---- スキップの案内(画面の右下)----
+// 表示するスプライトは GameScene の skipHint_(登場演出と同じもの。画像は 136x37)
+constexpr float kScreenWidth = 1280.0f;
+constexpr float kScreenHeight = 720.0f;
+constexpr Vector2 kSkipHintSize{ 136.0f, 37.0f };
+constexpr float kSkipHintMargin = 28.0f; // 画面の右端・下端からの余白
+constexpr float kSkipHintAlpha = 0.8f;
 } // namespace
 
 void TutorialState::Initialize(GameScene &scene) {
@@ -153,9 +162,19 @@ void TutorialState::Update(GameScene &scene) {
     }
 }
 
-void TutorialState::Draw(GameScene &) {
+void TutorialState::Draw(GameScene &scene) {
     Sprite::PreDraw();
     DrawChecklist();
+
+    // スキップの案内(Enter で登場演出へ進めることを知らせる)
+    if (scene.skipHint_) {
+        scene.skipHint_->SetPosition({
+            kScreenWidth - kSkipHintSize.x - kSkipHintMargin,
+            kScreenHeight - kSkipHintSize.y - kSkipHintMargin });
+        scene.skipHint_->SetColor({ 1.0f, 1.0f, 1.0f, kSkipHintAlpha });
+        scene.skipHint_->Draw();
+    }
+
     Sprite::PostDraw();
 }
 
@@ -184,6 +203,7 @@ void TutorialState::AdvanceStep() {
     case Step::kStrafe:
         step_ = Step::kFinished;
         finishedTimer_ = 0;
+        SeManager::Play(Se::kTutorialClear); // チュートリアルを全部終えた
         goal_ = 1.0f;
         break;
     case Step::kFinished:

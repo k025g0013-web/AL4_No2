@@ -4,6 +4,7 @@
 #include "GameScene.h"
 #include "GameOverScene.h"
 #include "ClearScene.h"
+#include "Audio/BgmManager.h"
 
 void SceneManager::Initialize(IScene::SceneType initialScene) {
     isQuit_ = false;
@@ -21,6 +22,9 @@ void SceneManager::Update() {
     if (isQuit_) {
         return;
     }
+
+    // BGM のフェードを進める(画面を切り替えるワイプの最中も、止めない)
+    BgmManager::Update();
 
     // 通常時
     if (transitionPhase_ == TransitionState::kNone) {

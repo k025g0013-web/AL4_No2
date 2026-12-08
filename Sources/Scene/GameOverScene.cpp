@@ -2,6 +2,8 @@
 
 #include "Asset/AssetManager.h"
 #include "Math/Easing.h"
+#include "Audio/SeManager.h"
+#include "Audio/BgmManager.h"
 
 #include <algorithm>
 
@@ -12,6 +14,7 @@ using namespace KamataEngine;
 
 // 初期化
 void GameOverScene::Initialize() {
+    BgmManager::Play(Bgm::kGameOver);
     InitializeObjects();
     InitializeSprites();
 }
@@ -97,11 +100,14 @@ void GameOverScene::HandleInput() {
         selectedItem_ =
             selectedItem_ == MenuItem::kRetry ? MenuItem::kTitle : MenuItem::kRetry;
 
+        SeManager::Play(Se::kMenuSelect);
         StartCursorMove();
     }
 
     // 決定
     if (input->TriggerKey(DIK_RETURN) || input->TriggerKey(DIK_SPACE)) {
+        SeManager::Play(Se::kMenuDecide);
+
         switch (selectedItem_) {
         case MenuItem::kRetry:
             RequestSceneChange(SceneType::kGame);

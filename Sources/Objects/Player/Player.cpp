@@ -1,5 +1,6 @@
 #include "Player.h"
 #include "Math/Matrix.h"
+#include "Audio/SeManager.h"
 
 #include <algorithm>
 #include <cassert>
@@ -137,6 +138,8 @@ void Player::OnHit() {
 
     --hp_;
     invincibleTimer_ = kInvincibleFrames;
+
+    SeManager::Play(Se::kPlayerDamage);
 }
 
 #pragma endregion
@@ -213,6 +216,8 @@ void Player::Fire() {
     if (fireTimer_ > 0) return;
 
     fireTimer_ = fireInterval_;
+
+    SeManager::Play(Se::kPlayerShot);
 
     // 初期座標
     const Vector3 position{
